@@ -5,6 +5,11 @@ let views = {};
 function setup() {
   createCanvas(3840, 800);
   user = new Player(100, height / 2);
+  
+  // Initialiser l'éditeur si disponible
+  if (typeof editorSetup === 'function') {
+    editorSetup();
+  }
 
   // ==========================================
   // CONFIGURATION DES SALLES (L'Atelier)
@@ -69,21 +74,38 @@ function setup() {
 function draw() {
   let View = views[currentView];
   View.render();
-  View.displayContent(); // Affiche les blocs de la salle
+  
+  // N'afficher les blocs que si on n'est pas en mode éditeur
+  if (typeof editorMode === 'undefined' || !editorMode) {
+    View.displayContent(); // Affiche les blocs de la salle
+  }
 
-  user.update();
-  user.display();
+  // Dessiner l'éditeur si activé
+  if (typeof editorDraw === 'function') {
+    editorDraw();
+  }
+
+  // Ne mettre à jour le joueur que si on n'est pas en mode éditeur
+  if (typeof editorMode === 'undefined' || !editorMode) {
+    user.update();
+    user.display();
+  }
 }
 
 // ==========================================
 // BIBLIOTHÈQUE DE BLOCS (Murs, Piques, Portes)
 // ==========================================
 
-function mur(x, y, w, h) {
+function mur(x, y, w, h, createEditable = false) {
   fill(80, 70, 60);
   noStroke();
   rectMode(CORNER);
   rect(x, y, w, h);
+  
+  // Créer un élément éditable si demandé
+  if (createEditable && typeof createEditableMur === 'function') {
+    createEditableMur(x, y, w, h);
+  }
 
   // Définition des marges de collision (Hitbox du joueur)
   let playerLeft = user.x - 45;
@@ -116,9 +138,14 @@ function mur(x, y, w, h) {
   }
 }
 
-function pique(x, y, taille) {
+function pique(x, y, taille, createEditable = false) {
   fill(200, 50, 50);
   triangle(x, y, x + taille/2, y - taille, x + taille, y);
+  
+  // Créer un élément éditable si demandé
+  if (createEditable && typeof createEditablePique === 'function') {
+    createEditablePique(x, y - taille, taille);
+  }
 
   // Collision mortelle
   if (dist(user.x, user.y, x + taille/2, y - taille/2) < 60) {
@@ -139,10 +166,15 @@ function pique(x, y, taille) {
  * @param {number} sX - Coordonnée X où le joueur doit apparaître dans la nouvelle salle (Point de Spawn).
  * @param {number} sY - Coordonnée Y où le joueur doit apparaître dans la nouvelle salle (Point de Spawn).
  */
-function porte(x, y, w, h, idDest, sX, sY) {
+function porte(x, y, w, h, idDest, sX, sY, createEditable = false) {
   fill(0, 200);
   rectMode(CENTER);
   rect(x, y, w, h);
+  
+  // Créer un élément éditable si demandé
+  if (createEditable && typeof createEditablePorte === 'function') {
+    createEditablePorte(x - w/2, y - h/2, w, h, idDest, sX, sY);
+  }
 
   if (abs(user.x - x) < w/2 + 16 && abs(user.y - y) < h/2 + 16) {
     currentView = idDest;
@@ -151,11 +183,16 @@ function porte(x, y, w, h, idDest, sX, sY) {
   }
 }
 
-function plateforme(x, y, w, h) {
+function plateforme(x, y, w, h, createEditable = false) {
   fill(100, 80, 60);
   noStroke();
   rectMode(CORNER);
   rect(x, y, w, h);
+  
+  // Créer un élément éditable si demandé
+  if (createEditable && typeof createEditablePlateforme === 'function') {
+    createEditablePlateforme(x, y, w, h);
+  }
 
   // Collision uniquement pour les vues de face (SIDE)
   let currentViewObj = views[currentView];
@@ -345,4 +382,31 @@ function star(x, y, r1, r2, n) {
     vertex(sx, sy);
   }
   endShape(CLOSE);
+}
+
+// ==========================================
+// GESTIONNAIRES D'ÉVÉNEMENTS POUR L'ÉDITEUR
+// ==========================================
+function mousePressed() {
+  if (typeof handleEditorMousePressed === 'function') {
+    handleEditorMousePressed();
+  }
+}
+
+function mouseDragged() {
+  if (typeof handleEditorMouseDragged === 'function') {
+    handleEditorMouseDragged();
+  }
+}
+
+function mouseReleased() {
+  if (typeof handleEditorMouseReleased === 'function') {
+    handleEditorMouseReleased();
+  }
+}
+
+function keyPressed() {
+  if (typeof handleEditorKeyPressed === 'function') {
+    handleEditorKeyPressed();
+  }
 }

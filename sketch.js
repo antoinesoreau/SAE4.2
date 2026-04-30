@@ -12,63 +12,18 @@ function setup() {
   }
 
   // ==========================================
-  // CONFIGURATION DES SALLES (L'Atelier)
+  // CONFIGURATION DES SALLES (Chargement depuis fichiers séparés)
   // ==========================================
 
-  // SALLE 1 : L'ENTRÉE
-  views["entree"] = new View("Entrée du Temple", color(194, 178, 128));
-  views["entree"].displayContent = function() {
-    // Liste des blocs
-    mur(1920, 0, 80, 560); // Un grand pilier du haut
-    
-    // Portes
-    porte(300, 40, 200, 50, "couloir", 300, height - 100);
-    porte(300, height - 40, 200, 50, "face_view", 120, 560);
-  };
-
-  // SALLE 2 : LE COULOIR DES PIÈGES
-  views["couloir"] = new View("Couloir des Piques", color(60, 50, 40));
-  views["couloir"].displayContent = function() {
-    // Murs pour créer un chemin étroit
-    mur(960, 64, 640, 160);
-    mur(960, 576, 640, 160);
-    
-    // Rangée de piques
-    pique(1440, 544, 48);
-    pique(1920, 544, 48);
-    pique(2400, 544, 48);
-
-    // Portes
-    porte(300, height - 40, 200, 80, "entree", 300, 100);
-  };
-
-  // SALLE 3 : VUE FACE (Nouvelle salle de type SIDE)
-  views["face_view"] = new View("Vue de Face", color(255, 200, 150), "SIDE");
-  views["face_view"].displayContent = function() {
-    // Sol principal
-    plateforme(0, height - 64, width, 64);
-    
-    // Plateformes à différents niveaux
-    plateforme(480, 640, 128, 24);
-    plateforme(900, 520, 700, 24);
-    plateforme(880, 540, 720, 24);
-    plateforme(480, 380, 180, 24);
-    plateforme(280, 280, 180, 24);
-
-    // Rangée de piques
-    pique(645, 740, 48);
-    pique(760, 740, 48);
-    pique(600, 740, 48);
-    pique(715, 740, 48);
-    
-    // Mur décoratif
-    fill(150, 100, 50);
-    rect(0, 0, 48, height);
-    rect(width - 48, 0, 48, height);
-    
-    // Porte de retour vers l'entrée
-    porte(100, 100, 80, 96, "entree", 300, height - 96);
-  };
+  // Charger les vues du désert
+  if (typeof setupDesertViews === 'function') {
+    setupDesertViews(views);
+  }
+  
+  // Charger les vues du temple
+  if (typeof setupTempleViews === 'function') {
+    setupTempleViews(views);
+  }
 }
 
 function draw() {

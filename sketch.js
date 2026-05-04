@@ -95,3 +95,9 @@ function keyPressed() {
     handleEditorKeyPressed();
   }
 }
+
+function keyTyped() {
+  if (typeof handleEditorKeyTyped === 'function') {
+    handleEditorKeyTyped();
+  }
+}

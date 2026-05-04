@@ -14,15 +14,78 @@ let showGrid = false;
 let gridSize = 32;
 
 // ==========================================
-// CLASSE DE BASE POUR LES ÉLÉMENTS ÉDITABLES
+// CONFIGURATION DES TYPES DE BLOCS
 // ==========================================
-class EditableElement {
-  constructor(type, x, y, w, h) {
+const BLOCK_TYPES = {
+  mur: {
+    name: 'mur',
+    displayName: 'Mur',
+    defaultSize: { w: 64, h: 64 },
+    drawFunction: 'mur',
+    parameters: ['x', 'y', 'w', 'h'],
+    color: [80, 70, 60],
+    hitbox: 'rectangle',
+    coordSystem: 'corner', // Coin supérieur gauche
+    defaultParams: {}
+  },
+  porte: {
+    name: 'porte',
+    displayName: 'Porte',
+    defaultSize: { w: 80, h: 96 },
+    drawFunction: 'porte',
+    parameters: ['x', 'y', 'w', 'h', 'idDest', 'sX', 'sY', 'options'],
+    color: [0, 200],
+    hitbox: 'rectangle',
+    coordSystem: 'center', // Centre
+    defaultParams: {
+      idDest: '',
+      sX: 0,
+      sY: 0,
+      options: {}
+    }
+  },
+  pique: {
+    name: 'pique',
+    displayName: 'Pique',
+    defaultSize: { w: 48, h: 48 },
+    drawFunction: 'pique',
+    parameters: ['x', 'y', 'taille'],
+    color: [200, 50, 50],
+    hitbox: 'triangle',
+    coordSystem: 'base', // Base du triangle
+    defaultParams: {
+      taille: 48
+    }
+  },
+  plateforme: {
+    name: 'plateforme',
+    displayName: 'Plateforme',
+    defaultSize: { w: 128, h: 24 },
+    drawFunction: 'plateforme',
+    parameters: ['x', 'y', 'w', 'h'],
+    color: [100, 80, 60],
+    hitbox: 'rectangle',
+    coordSystem: 'corner', // Coin supérieur gauche
+    defaultParams: {}
+  }
+};
+
+// ==========================================
+// CLASSE UNIVERSELLE POUR LES ÉLÉMENTS ÉDITABLES
+// ==========================================
+class EditableBlock {
+  constructor(type, x, y, w, h, params = {}) {
     this.type = type;
+    this.config = BLOCK_TYPES[type];
+    if (!this.config) {
+      throw new Error(`Type de bloc inconnu: ${type}`);
+    }
+    
     this.x = x;
     this.y = y;
-    this.w = w;
-    this.h = h;
+    this.w = w || this.config.defaultSize.w;
+    this.h = h || this.config.defaultSize.h;
+    this.params = { ...this.config.defaultParams, ...params };
     this.selected = false;
   }
 
@@ -38,138 +101,172 @@ class EditableElement {
     }
   }
 
+  // Dessine l'élément en fonction de sa configuration
+  drawElement() {
+    const config = this.config;
+    
+    if (config.customDraw && typeof config.customDraw === 'function') {
+      // Utiliser la fonction de dessin personnalisée
+      config.customDraw(this);
+    } else {
+      // Dessin par défaut basé sur la configuration et le système de coordonnées
+      fill(config.color[0], config.color[1], config.color[2]);
+      noStroke();
+      
+      if (config.coordSystem === 'center' && this.type === 'porte') {
+        // Portes : système de coordonnées centre
+        rectMode(CENTER);
+        rect(this.x, this.y, this.w, this.h);
+      } else if (config.coordSystem === 'base' && this.type === 'pique') {
+        // Piques : système de coordonnées base du triangle
+        triangle(this.x, this.y, this.x + this.w/2, this.y - this.h, this.x + this.w, this.y);
+      } else {
+        // Murs et plateformes : système de coordonnées coin supérieur gauche
+        rectMode(CORNER);
+        rect(this.x, this.y, this.w, this.h);
+      }
+    }
+  }
+
   // Vérifie si un point est dans l'élément
   contains(px, py) {
-    return px >= this.x && px <= this.x + this.w &&
-           py >= this.y && py <= this.y + this.h;
+    const config = this.config;
+    
+    if (config.coordSystem === 'center' && this.type === 'porte') {
+      // Portes : système centre - hitbox rectangulaire centrée
+      return px >= this.x - this.w/2 && px <= this.x + this.w/2 &&
+             py >= this.y - this.h/2 && py <= this.y + this.h/2;
+    } else if (config.coordSystem === 'base' && this.type === 'pique') {
+      // Piques : hitbox simplifiée (rectangle englobant du triangle)
+      return px >= this.x && px <= this.x + this.w &&
+             py >= this.y - this.h && py <= this.y;
+    } else {
+      // Murs et plateformes : système coin supérieur gauche
+      return px >= this.x && px <= this.x + this.w &&
+             py >= this.y && py <= this.y + this.h;
+    }
   }
 
   // Déplace l'élément
   moveTo(x, y) {
-    this.x = x - this.w / 2;
-    this.y = y - this.h / 2;
+    const config = this.config;
+    
+    if (config.coordSystem === 'center' && this.type === 'porte') {
+      // Portes : le point x,y est le centre
+      this.x = x;
+      this.y = y;
+    } else if (config.coordSystem === 'base' && this.type === 'pique') {
+      // Piques : le point x,y est la base du triangle
+      this.x = x;
+      this.y = y;
+    } else {
+      // Murs et plateformes : le point x,y est le coin supérieur gauche
+      this.x = x - this.w / 2;
+      this.y = y - this.h / 2;
+    }
     
     // Alignement sur la grille si activée
     if (showGrid) {
-      this.x = Math.round(this.x / gridSize) * gridSize;
-      this.y = Math.round(this.y / gridSize) * gridSize;
+      if (config.coordSystem === 'center' && this.type === 'porte') {
+        // Pour les portes, aligner le centre
+        this.x = Math.round(this.x / gridSize) * gridSize;
+        this.y = Math.round(this.y / gridSize) * gridSize;
+      } else {
+        // Pour les autres, aligner le coin
+        this.x = Math.round(this.x / gridSize) * gridSize;
+        this.y = Math.round(this.y / gridSize) * gridSize;
+      }
     }
   }
 
   // Génère le code pour cet élément
   getCode() {
-    return `${this.type}(${Math.round(this.x)}, ${Math.round(this.y)}, ${Math.round(this.w)}, ${Math.round(this.h)});`;
-  }
-}
-
-// ==========================================
-// CLASSES SPÉCIALISÉES POUR CHAQUE TYPE D'ÉLÉMENT
-// ==========================================
-class EditableMur extends EditableElement {
-  constructor(x, y, w, h) {
-    super('mur', x, y, w, h);
-  }
-
-  drawElement() {
-    fill(80, 70, 60);
-    noStroke();
-    rect(this.x, this.y, this.w, this.h);
-  }
-}
-
-class EditablePorte extends EditableElement {
-  constructor(x, y, w, h, idDest, sX, sY, options = {}) {
-    super('porte', x, y, w, h);
-    this.idDest = idDest;
-    this.sX = sX;
-    this.sY = sY;
-    this.options = options;
-  }
-
-  drawElement() {
-    // Utiliser le même système de dessin que la fonction porte() normale
-    const x = this.x + this.w/2;
-    const y = this.y + this.h/2;
-    const w = this.w;
-    const h = this.h;
+    const config = this.config;
+    let params = [];
     
-    // Valeurs par défaut
-    const defaultOptions = {
-      color: color(0, 200),
-      sprite: null,
-      customDraw: null,
-      alpha: 255
-    };
-    
-    // Fusionner les options avec les valeurs par défaut
-    const porteOptions = Object.assign(defaultOptions, this.options);
-    
-    // Dessin de la porte
-    push();
-    rectMode(CENTER);
-    
-    if (porteOptions.customDraw && typeof porteOptions.customDraw === 'function') {
-      // Utiliser la fonction de dessin personnalisée
-      porteOptions.customDraw(x, y, w, h, porteOptions);
-    } else if (porteOptions.sprite) {
-      // Utiliser un sprite personnalisé
-      tint(255, porteOptions.alpha);
-      imageMode(CENTER);
-      image(porteOptions.sprite, x, y, w, h);
+    // Ajouter les paramètres de base selon le type de bloc
+    if (this.type === 'pique') {
+      // Piques : x,y sont la base, taille = w
+      params = [Math.round(this.x), Math.round(this.y), Math.round(this.w)];
+    } else if (this.type === 'porte') {
+      // Portes : x,y sont le centre
+      params = [
+        Math.round(this.x), 
+        Math.round(this.y), 
+        Math.round(this.w), 
+        Math.round(this.h)
+      ];
+      
+      // Ajouter les paramètres spécifiques pour les portes
+      params.push(this.params.idDest || '""');
+      params.push(this.params.sX || 0);
+      params.push(this.params.sY || 0);
+      
+      // Gérer les options de la porte
+      if (this.params.options && Object.keys(this.params.options).length > 0) {
+        // Si c'est une fonction, la laisser telle quelle
+        if (typeof this.params.options === 'function') {
+          params.push(this.params.options.name || 'null');
+        } else {
+          params.push('{}');
+        }
+      } else {
+        params.push('{}');
+      }
     } else {
-      // Dessin par défaut avec couleur personnalisée
-      let porteColor = porteOptions.color;
-      porteColor.setAlpha(porteOptions.alpha);
-      fill(porteColor);
-      noStroke();
-      rect(x, y, w, h);
+      // Murs et plateformes : x,y sont le coin supérieur gauche
+      params = [
+        Math.round(this.x), 
+        Math.round(this.y), 
+        Math.round(this.w), 
+        Math.round(this.h)
+      ];
     }
     
-    pop();
+    return `${config.drawFunction}(${params.join(', ')});`;
   }
 
-  getCode() {
-    // Générer uniquement les coordonnées à changer
-    const x = Math.round(this.x + this.w/2);
-    const y = Math.round(this.y + this.h/2);
-    const w = Math.round(this.w);
-    const h = Math.round(this.h);
+  // Obtenir les propriétés éditables
+  getEditableProperties() {
+    const properties = [
+      { name: 'x', value: Math.round(this.x), type: 'number' },
+      { name: 'y', value: Math.round(this.y), type: 'number' },
+      { name: 'w', value: Math.round(this.w), type: 'number' },
+      { name: 'h', value: Math.round(this.h), type: 'number' }
+    ];
     
-    return `x: ${x}, y: ${y}, w: ${w}, h: ${h}`;
-  }
-}
-
-class EditablePique extends EditableElement {
-  constructor(x, y, taille) {
-    super('pique', x, y, taille, taille);
-    this.taille = taille;
-  }
-
-  drawElement() {
-    fill(200, 50, 50);
-    triangle(this.x, this.y + this.taille, this.x + this.taille/2, this.y, this.x + this.taille, this.y + this.taille);
-  }
-
-  contains(px, py) {
-    // Triangle hitbox simplifiée
-    return px >= this.x && px <= this.x + this.taille &&
-           py >= this.y && py <= this.y + this.taille;
+    // Ajouter les propriétés spécifiques
+    if (this.type === 'porte') {
+      properties.push(
+        { name: 'idDest', value: this.params.idDest, type: 'string' },
+        { name: 'sX', value: this.params.sX, type: 'number' },
+        { name: 'sY', value: this.params.sY, type: 'number' }
+      );
+    } else if (this.type === 'pique') {
+      properties.push(
+        { name: 'taille', value: Math.round(this.w), type: 'number' }
+      );
+    }
+    
+    return properties;
   }
 
-  getCode() {
-    return `pique(${Math.round(this.x)}, ${Math.round(this.y)}, ${Math.round(this.taille)});`;
-  }
-}
-
-class EditablePlateforme extends EditableElement {
-  constructor(x, y, w, h) {
-    super('plateforme', x, y, w, h);
-  }
-
-  drawElement() {
-    fill(100, 80, 60);
-    noStroke();
-    rect(this.x, this.y, this.w, this.h);
+  // Mettre à jour une propriété
+  updateProperty(name, value) {
+    if (name === 'x' || name === 'y' || name === 'w' || name === 'h') {
+      this[name] = parseFloat(value) || 0;
+    } else if (this.type === 'porte') {
+      if (name === 'idDest') {
+        this.params.idDest = value;
+      } else if (name === 'sX' || name === 'sY') {
+        this.params[name] = parseFloat(value) || 0;
+      }
+    } else if (this.type === 'pique' && name === 'taille') {
+      const taille = parseFloat(value) || 48;
+      this.w = taille;
+      this.h = taille;
+      this.params.taille = taille;
+    }
   }
 }
 
@@ -203,52 +300,58 @@ function toggleEditorMode() {
 }
 
 // Intercepte les fonctions originales pour créer des éléments éditables
-let originalMur, originalPorte, originalPique, originalPlateforme;
+let originalFunctions = {};
 
 function interceptFunctions() {
-  // Sauvegarder les fonctions originales
-  originalMur = window.mur;
-  originalPorte = window.porte;
-  originalPique = window.pique;
-  originalPlateforme = window.plateforme;
+  console.log("Interception des fonctions...");
   
-  // Remplacer par des versions qui créent des éléments éditables
-  window.mur = function(x, y, w, h) {
-    let result = originalMur(x, y, w, h);
-    createEditableMur(x, y, w, h);
-    return result;
-  };
-  
-  window.porte = function(x, y, w, h, idDest, sX, sY, options = {}, createEditable = false) {
-    // Gestion de la compatibilité avec l'ancienne signature
-    if (typeof options === 'boolean') {
-      createEditable = options;
-      options = {};
-    }
+  // Sauvegarder les fonctions originales pour tous les types de blocs
+  Object.keys(BLOCK_TYPES).forEach(type => {
+    const config = BLOCK_TYPES[type];
+    const funcName = config.drawFunction;
     
-    let result = originalPorte(x, y, w, h, idDest, sX, sY, options, createEditable);
-    createEditablePorte(x - w/2, y - h/2, w, h, idDest, sX, sY, options);
-    return result;
-  };
-  
-  window.pique = function(x, y, taille) {
-    let result = originalPique(x, y, taille);
-    createEditablePique(x, y - taille, taille);
-    return result;
-  };
-  
-  window.plateforme = function(x, y, w, h) {
-    let result = originalPlateforme(x, y, w, h);
-    createEditablePlateforme(x, y, w, h);
-    return result;
-  };
+    if (window[funcName] && typeof window[funcName] === 'function') {
+      originalFunctions[funcName] = window[funcName];
+      
+      // Remplacer par une version qui crée des éléments éditables
+      window[funcName] = function(...args) {
+        // Appeler la fonction originale
+        let result;
+        try {
+          result = originalFunctions[funcName].apply(this, args);
+        } catch (error) {
+          console.error(`Erreur dans la fonction originale ${funcName}:`, error);
+          return null;
+        }
+        
+        // Créer l'élément éditable correspondant
+        try {
+          createEditableBlock(type, ...args);
+        } catch (error) {
+          console.error(`Erreur lors de la création du bloc éditable ${type}:`, error);
+        }
+        
+        return result;
+      };
+      
+      console.log(`Fonction ${funcName} interceptée pour le type ${type}`);
+    } else {
+      console.warn(`Fonction ${funcName} non trouvée pour le type ${type}`);
+    }
+  });
 }
 
 function restoreFunctions() {
-  if (originalMur) window.mur = originalMur;
-  if (originalPorte) window.porte = originalPorte;
-  if (originalPique) window.pique = originalPique;
-  if (originalPlateforme) window.plateforme = originalPlateforme;
+  console.log("Restauration des fonctions originales...");
+  
+  // Restaurer toutes les fonctions originales
+  Object.keys(originalFunctions).forEach(funcName => {
+    if (originalFunctions[funcName]) {
+      window[funcName] = originalFunctions[funcName];
+      console.log(`Fonction ${funcName} restaurée`);
+    }
+  });
+  originalFunctions = {};
 }
 
 // ==========================================
@@ -274,6 +377,29 @@ function exportAllElements() {
   });
 }
 
+function exportViewCode() {
+  // Générer le code complet de la fonction displayContent()
+  let code = `views["${currentView}"].displayContent = function() {\n`;
+  
+  // Trier les éléments par type pour une meilleure lisibilité
+  const sortedElements = [...editableElements].sort((a, b) => {
+    // Ordre: plateformes, murs, portes, piques
+    const order = { 'plateforme': 0, 'mur': 1, 'porte': 2, 'pique': 3 };
+    return (order[a.type] || 99) - (order[b.type] || 99);
+  });
+  
+  sortedElements.forEach(element => {
+    code += `    ${element.getCode()}\n`;
+  });
+  
+  code += `};`;
+  
+  navigator.clipboard.writeText(code).then(() => {
+    console.log("Code complet de la vue exporté!");
+    showNotification("Code complet de la vue copié dans le presse-papiers");
+  });
+}
+
 // ==========================================
 // INTERFACE UTILISATEUR
 // ==========================================
@@ -282,7 +408,7 @@ function drawEditorInterface() {
   
   // Fond semi-transparent pour l'interface
   fill(0, 150);
-  rect(10, 50, 400, 200);
+  rect(10, 50, 400, 240);
   
   // Titre
   fill(255, 255, 0);
@@ -295,14 +421,16 @@ function drawEditorInterface() {
   textSize(14);
   text("P - Désactiver l'éditeur", 20, 90);
   text("Clic - Sélectionner/Déplacer un élément", 20, 110);
-  text("C - Copier le code de l'élément sélectionné", 20, 130);
-  text("S - Copier tous les éléments", 20, 150);
-  text("G - Activer/Désactiver la grille", 20, 170);
+  text("E - Éditer les propriétés de l'élément", 20, 130);
+  text("C - Copier le code de l'élément sélectionné", 20, 150);
+  text("S - Copier tous les éléments", 20, 170);
+  text("V - Exporter le code complet de la vue", 20, 190);
+  text("G - Activer/Désactiver la grille", 20, 210);
   
   // Infos de l'élément sélectionné
   if (selectedElement) {
     fill(0, 200);
-    rect(width - 320, 50, 300, 120);
+    rect(width - 320, 50, 300, 200);
     
     fill(255, 255, 0);
     textAlign(LEFT, TOP);
@@ -311,10 +439,29 @@ function drawEditorInterface() {
     
     fill(255);
     textSize(14);
-    text("Type: " + selectedElement.type, width - 310, 85);
+    text("Type: " + selectedElement.config.displayName, width - 310, 85);
     text("X: " + Math.round(selectedElement.x), width - 310, 105);
     text("Y: " + Math.round(selectedElement.y), width - 310, 125);
     text("W: " + Math.round(selectedElement.w) + " H: " + Math.round(selectedElement.h), width - 310, 145);
+    
+    // Afficher les propriétés spécifiques
+    const properties = selectedElement.getEditableProperties();
+    let yOffset = 165;
+    properties.forEach(prop => {
+      if (!['x', 'y', 'w', 'h'].includes(prop.name)) {
+        text(`${prop.name}: ${prop.value}`, width - 310, yOffset);
+        yOffset += 20;
+      }
+    });
+    
+    // Instructions pour l'édition
+    fill(200, 255, 200);
+    text("Appuyez sur E pour éditer", width - 310, yOffset + 10);
+  }
+  
+  // Panneau d'édition des propriétés
+  if (editingProperties && selectedElement) {
+    drawPropertyPanel();
   }
   
   // Grille si activée
@@ -336,9 +483,90 @@ function drawGrid() {
   }
 }
 
-function showNotification(message) {
-  // Notification temporaire (à améliorer si nécessaire)
-  console.log(message);
+// ==========================================
+// PANNEAU D'ÉDITION DES PROPRIÉTÉS
+// ==========================================
+let editingProperties = false;
+let editingField = null;
+let tempValue = '';
+
+function drawPropertyPanel() {
+  if (!selectedElement || !editingProperties) return;
+  
+  // Fond du panneau
+  fill(40, 40, 40, 240);
+  rect(width/2 - 200, height/2 - 150, 400, 300);
+  
+  // Titre
+  fill(255, 255, 0);
+  textAlign(CENTER, TOP);
+  textSize(18);
+  text("Éditer les propriétés", width/2, height/2 - 140);
+  
+  // Propriétés éditables
+  const properties = selectedElement.getEditableProperties();
+  fill(255);
+  textAlign(LEFT, CENTER);
+  textSize(14);
+  
+  let yOffset = height/2 - 100;
+  properties.forEach((prop, index) => {
+    const y = yOffset + index * 30;
+    
+    // Nom de la propriété
+    text(prop.name + ":", width/2 - 180, y);
+    
+    // Valeur (champ d'édition)
+    fill(editingField === prop.name ? 255 : 200);
+    rect(width/2 - 50, y - 10, 120, 20);
+    
+    fill(0);
+    textAlign(CENTER, CENTER);
+    text(editingField === prop.name ? tempValue : prop.value, width/2 + 10, y);
+    
+    textAlign(LEFT, CENTER);
+  });
+  
+  // Instructions
+  fill(200, 255, 200);
+  textAlign(CENTER, TOP);
+  textSize(12);
+  text("Cliquez sur une valeur pour éditer - Entrée pour valider - Échap pour annuler", width/2, height/2 + 120);
+}
+
+function handlePropertyPanelClick() {
+  if (!editingProperties || !selectedElement) return;
+  
+  const properties = selectedElement.getEditableProperties();
+  let yOffset = height/2 - 100;
+  
+  properties.forEach((prop, index) => {
+    const y = yOffset + index * 30;
+    const fieldX = width/2 - 50;
+    const fieldY = y - 10;
+    const fieldW = 120;
+    const fieldH = 20;
+    
+    if (mouseX >= fieldX && mouseX <= fieldX + fieldW &&
+        mouseY >= fieldY && mouseY <= fieldY + fieldH) {
+      editingField = prop.name;
+      tempValue = String(prop.value);
+    }
+  });
+}
+
+function validatePropertyEdit() {
+  if (editingField && selectedElement) {
+    selectedElement.updateProperty(editingField, tempValue);
+    editingField = null;
+    tempValue = '';
+  }
+}
+
+function cancelPropertyEdit() {
+  editingProperties = false;
+  editingField = null;
+  tempValue = '';
 }
 
 // ==========================================
@@ -346,6 +574,12 @@ function showNotification(message) {
 // ==========================================
 function handleEditorMousePressed() {
   if (!editorMode) return;
+  
+  // Si on est en mode édition de propriétés
+  if (editingProperties) {
+    handlePropertyPanelClick();
+    return;
+  }
   
   // Rechercher l'élément cliqué
   selectedElement = null;
@@ -396,6 +630,16 @@ function handleEditorKeyPressed() {
   
   if (!editorMode) return;
   
+  if (key === 'e' || key === 'E') {
+    if (selectedElement) {
+      editingProperties = !editingProperties;
+      if (!editingProperties) {
+        editingField = null;
+        tempValue = '';
+      }
+    }
+  }
+  
   if (key === 'c' || key === 'C') {
     copySelectedElementCode();
   }
@@ -404,36 +648,124 @@ function handleEditorKeyPressed() {
     exportAllElements();
   }
   
+  if (key === 'v' || key === 'V') {
+    exportViewCode();
+  }
+  
   if (key === 'g' || key === 'G') {
     showGrid = !showGrid;
+  }
+  
+  // Gestion de l'édition des propriétés
+  if (editingProperties && editingField) {
+    if (keyCode === ENTER) {
+      validatePropertyEdit();
+    } else if (keyCode === ESCAPE) {
+      cancelPropertyEdit();
+    } else if (keyCode === BACKSPACE) {
+      tempValue = tempValue.slice(0, -1);
+    }
+  }
+}
+
+function handleEditorKeyTyped() {
+  if (editingProperties && editingField) {
+    // Ajouter le caractère tapé à la valeur temporaire
+    if (key.length === 1) {
+      tempValue += key;
+    }
   }
 }
 
 // ==========================================
 // FONCTIONS DE CRÉATION D'ÉLÉMENTS
 // ==========================================
-function createEditableMur(x, y, w, h) {
-  let element = new EditableMur(x, y, w, h);
-  editableElements.push(element);
-  return element;
+function createEditableBlock(type, ...args) {
+  let element;
+  const config = BLOCK_TYPES[type];
+  
+  if (!config) {
+    console.error(`Type de bloc inconnu: ${type}`);
+    return null;
+  }
+  
+  try {
+    // Extraire les paramètres en fonction du type de bloc
+    if (type === 'pique') {
+      const [x, y, taille] = args;
+      // Les piques utilisent x,y comme base du triangle
+      element = new EditableBlock(type, x, y, taille, taille, { taille });
+    } else if (type === 'porte') {
+      const [x, y, w, h, idDest, sX, sY, options] = args;
+      // Les portes utilisent x,y comme centre
+      element = new EditableBlock(type, x, y, w, h, { 
+        idDest: idDest || '', 
+        sX: sX || 0, 
+        sY: sY || 0, 
+        options: options || {} 
+      });
+    } else {
+      // Pour mur et plateforme (positionnement avec coin supérieur gauche)
+      const [x, y, w, h] = args;
+      element = new EditableBlock(type, x, y, w, h);
+    }
+    
+    editableElements.push(element);
+    return element;
+  } catch (error) {
+    console.error(`Erreur lors de la création du bloc ${type}:`, error);
+    return null;
+  }
 }
 
-function createEditablePorte(x, y, w, h, idDest, sX, sY, options = {}) {
-  let element = new EditablePorte(x, y, w, h, idDest, sX, sY, options);
-  editableElements.push(element);
-  return element;
+// ==========================================
+// GESTION DYNAMIQUE DES TYPES DE BLOCS
+// ==========================================
+function addBlockType(typeName, config) {
+  if (!config.name || !config.drawFunction || !config.defaultSize) {
+    console.error('Configuration de bloc invalide: name, drawFunction et defaultSize sont requis');
+    return false;
+  }
+  
+  // Valeurs par défaut
+  const defaultConfig = {
+    displayName: config.name,
+    parameters: ['x', 'y', 'w', 'h'],
+    color: [128, 128, 128],
+    hitbox: 'rectangle',
+    defaultParams: {}
+  };
+  
+  // Fusionner avec la configuration fournie
+  BLOCK_TYPES[typeName] = { ...defaultConfig, ...config };
+  
+  console.log(`Type de bloc '${typeName}' ajouté avec succès`);
+  return true;
 }
 
-function createEditablePique(x, y, taille) {
-  let element = new EditablePique(x, y, taille);
-  editableElements.push(element);
-  return element;
+function removeBlockType(typeName) {
+  if (BLOCK_TYPES[typeName]) {
+    delete BLOCK_TYPES[typeName];
+    console.log(`Type de bloc '${typeName}' supprimé`);
+    return true;
+  }
+  return false;
 }
 
-function createEditablePlateforme(x, y, w, h) {
-  let element = new EditablePlateforme(x, y, w, h);
-  editableElements.push(element);
-  return element;
+function getAvailableBlockTypes() {
+  return Object.keys(BLOCK_TYPES).map(type => ({
+    type,
+    displayName: BLOCK_TYPES[type].displayName,
+    defaultSize: BLOCK_TYPES[type].defaultSize
+  }));
+}
+
+function showNotification(message) {
+  // Notification temporaire dans la console
+  console.log(message);
+  
+  // TODO: Implémenter une notification visuelle si nécessaire
+  // Pour l'instant, on utilise la console
 }
 
 // ==========================================
@@ -453,7 +785,8 @@ function editorDraw() {
 
 // Ces fonctions seront appelées depuis sketch.js
 function editorSetup() {
-  console.log("Éditeur initialisé - Appuyez sur P pour activer");
+  console.log("Éditeur universel initialisé - Appuyez sur P pour activer");
+  console.log("Types de blocs disponibles:", getAvailableBlockTypes().map(t => t.displayName).join(", "));
 }
 
 // Surcharge de displayContent pour ne pas afficher les éléments originaux en mode éditeur

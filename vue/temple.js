@@ -2,8 +2,13 @@
 // Configuration des vues de face pour le temple
 function setupTempleViews(views) {
   
-  // SALLE 3 : Entrée temple
-  views["entree_temple"] = new View("Couloir secret", color(255, 200, 150), "SIDE");
+  // Entrée temple
+  views["entree_temple"] = new View("Couloir secret", {
+    type: 'gradient',
+    color1: color(255, 200, 150),
+    color2: color(200, 150, 100),
+    direction: 'vertical'
+  }, "SIDE");
   views["entree_temple"].displayContent = function() {
     // Sol principal
     plateforme(0, height - 64, width, 64);

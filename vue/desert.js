@@ -6,7 +6,10 @@
 function setupDesertViews(views) {
   
   // SALLE 1 : L'ENTRÉE
-  views["entree"] = new View("Entrée du Temple", color(194, 178, 128));
+  views["entree"] = new View("Desert", backgroundDesert, {
+    skyColor: color(255, 220, 150),
+    sandColor: color(238, 203, 173)
+  });
   views["entree"].displayContent = function() {
     // Liste des blocs
     mur(1920, 0, 80, 560); // Un grand pilier du haut
@@ -17,7 +20,13 @@ function setupDesertViews(views) {
   };
 
   // SALLE 2 : LE COULOIR DES PIÈGES
-  views["couloir"] = new View("Couloir des Piques", color(60, 50, 40));
+  views["couloir"] = new View("Couloir des Piques", {
+    type: 'pattern_lines',
+    baseColor: color(60, 50, 40),
+    lineColor: color(80, 70, 60),
+    spacing: 30,
+    angle: 45
+  });
   views["couloir"].displayContent = function() {
     // Murs pour créer un chemin étroit
     mur(960, 64, 640, 160);

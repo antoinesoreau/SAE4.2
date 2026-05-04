@@ -24,6 +24,11 @@ function setup() {
   if (typeof setupTempleViews === 'function') {
     setupTempleViews(views);
   }
+  
+  // Charger les vues de la ville
+  if (typeof setupVilleViews === 'function') {
+    setupVilleViews(views);
+  }
 }
 
 function draw() {

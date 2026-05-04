@@ -31,7 +31,7 @@ function setupTempleViews(views) {
     rect(0, 0, 48, height);
     rect(width - 48, 0, 48, height);
     
-    // Porte de retour vers l'entrée
-    porte(100, 100, 80, 96, "entree", 300, height - 96);
+    // Porte de retour 2D vers l'entrée
+    porte(100, 100, 80, 96, "entree", 300, height - 96, porteTemple);
   };
 }

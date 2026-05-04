@@ -78,22 +78,64 @@ class EditableMur extends EditableElement {
 }
 
 class EditablePorte extends EditableElement {
-  constructor(x, y, w, h, idDest, sX, sY) {
+  constructor(x, y, w, h, idDest, sX, sY, options = {}) {
     super('porte', x, y, w, h);
     this.idDest = idDest;
     this.sX = sX;
     this.sY = sY;
+    this.options = options;
   }
 
   drawElement() {
-    fill(0, 200);
+    // Utiliser le même système de dessin que la fonction porte() normale
+    const x = this.x + this.w/2;
+    const y = this.y + this.h/2;
+    const w = this.w;
+    const h = this.h;
+    
+    // Valeurs par défaut
+    const defaultOptions = {
+      color: color(0, 200),
+      sprite: null,
+      customDraw: null,
+      alpha: 255
+    };
+    
+    // Fusionner les options avec les valeurs par défaut
+    const porteOptions = Object.assign(defaultOptions, this.options);
+    
+    // Dessin de la porte
+    push();
     rectMode(CENTER);
-    rect(this.x + this.w/2, this.y + this.h/2, this.w, this.h);
-    rectMode(CORNER);
+    
+    if (porteOptions.customDraw && typeof porteOptions.customDraw === 'function') {
+      // Utiliser la fonction de dessin personnalisée
+      porteOptions.customDraw(x, y, w, h, porteOptions);
+    } else if (porteOptions.sprite) {
+      // Utiliser un sprite personnalisé
+      tint(255, porteOptions.alpha);
+      imageMode(CENTER);
+      image(porteOptions.sprite, x, y, w, h);
+    } else {
+      // Dessin par défaut avec couleur personnalisée
+      let porteColor = porteOptions.color;
+      porteColor.setAlpha(porteOptions.alpha);
+      fill(porteColor);
+      noStroke();
+      rect(x, y, w, h);
+    }
+    
+    pop();
   }
 
   getCode() {
-    return `porte(${Math.round(this.x + this.w/2)}, ${Math.round(this.y + this.h/2)}, ${Math.round(this.w)}, ${Math.round(this.h)}, "${this.idDest}", ${this.sX}, ${this.sY});`;
+    // Générer uniquement les coordonnées à changer
+    const x = Math.round(this.x + this.w/2);
+    const y = Math.round(this.y + this.h/2);
+    const w = Math.round(this.w);
+    const h = Math.round(this.h);
+    
+    return `x: ${x}, y: ${y}, w: ${w}, h: ${h}`;
   }
 }
 
@@ -177,9 +219,15 @@ function interceptFunctions() {
     return result;
   };
   
-  window.porte = function(x, y, w, h, idDest, sX, sY) {
-    let result = originalPorte(x, y, w, h, idDest, sX, sY);
-    createEditablePorte(x - w/2, y - h/2, w, h, idDest, sX, sY);
+  window.porte = function(x, y, w, h, idDest, sX, sY, options = {}, createEditable = false) {
+    // Gestion de la compatibilité avec l'ancienne signature
+    if (typeof options === 'boolean') {
+      createEditable = options;
+      options = {};
+    }
+    
+    let result = originalPorte(x, y, w, h, idDest, sX, sY, options, createEditable);
+    createEditablePorte(x - w/2, y - h/2, w, h, idDest, sX, sY, options);
     return result;
   };
   
@@ -370,8 +418,8 @@ function createEditableMur(x, y, w, h) {
   return element;
 }
 
-function createEditablePorte(x, y, w, h, idDest, sX, sY) {
-  let element = new EditablePorte(x, y, w, h, idDest, sX, sY);
+function createEditablePorte(x, y, w, h, idDest, sX, sY, options = {}) {
+  let element = new EditablePorte(x, y, w, h, idDest, sX, sY, options);
   editableElements.push(element);
   return element;
 }

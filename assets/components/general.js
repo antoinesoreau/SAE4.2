@@ -2,6 +2,26 @@
 // BIBLIOTHÈQUE DE BLOCS (Murs, Piques, Portes)
 // ==========================================
 
+// Fonction pour parser les options simplifiées (hexa ou fonction)
+function parsePorteOptions(options) {
+  // Si c'est une chaîne hexa, créer une couleur
+  if (typeof options === 'string' && options.startsWith('#')) {
+    const hex = options.substring(1);
+    const r = parseInt(hex.substr(0, 2), 16);
+    const g = parseInt(hex.substr(2, 2), 16);
+    const b = parseInt(hex.substr(4, 2), 16);
+    return { color: color(r, g, b), alpha: 200 };
+  }
+  
+  // Si c'est une fonction, l'utiliser comme customDraw
+  if (typeof options === 'function') {
+    return { customDraw: options, alpha: 255 };
+  }
+  
+  // Sinon, retourner les options comme elles sont
+  return options || {};
+}
+
 function mur(x, y, w, h, createEditable = false) {
   fill(80, 70, 60);
   noStroke();
@@ -64,25 +84,79 @@ function pique(x, y, taille, createEditable = false) {
 /**
  * Crée une zone de transition (porte) entre deux salles.
  * Dessine la porte et gère la téléportation du joueur.
- * * @param {number} x - Position horizontale du centre de la porte.
+ * @param {number} x - Position horizontale du centre de la porte.
  * @param {number} y - Position verticale du centre de la porte.
  * @param {number} w - Largeur de la porte (en pixels).
  * @param {number} h - Hauteur de la porte (en pixels).
  * @param {string} idDest - L'identifiant (clé) de la salle de destination dans l'objet 'views'.
  * @param {number} sX - Coordonnée X où le joueur doit apparaître dans la nouvelle salle (Point de Spawn).
  * @param {number} sY - Coordonnée Y où le joueur doit apparaître dans la nouvelle salle (Point de Spawn).
+ * @param {Object} options - Options de personnalisation de la porte
+ * @param {p5.Color} options.color - Couleur personnalisée de la porte
+ * @param {p5.Image} options.sprite - Image personnalisée pour la porte
+ * @param {Function} options.customDraw - Fonction de dessin personnalisée
+ * @param {Function} options.onEnter - Fonction appelée quand le joueur entre dans la porte
+ * @param {number} options.alpha - Transparence de la porte (0-255)
+ * @param {boolean} createEditable - Si vrai, crée un élément éditable dans l'éditeur
  */
-function porte(x, y, w, h, idDest, sX, sY, createEditable = false) {
-  fill(0, 200);
+function porte(x, y, w, h, idDest, sX, sY, options = {}, createEditable = false) {
+  // Gestion de la compatibilité avec l'ancienne signature
+  if (typeof options === 'boolean') {
+    createEditable = options;
+    options = {};
+  }
+  
+  // Parser les options simplifiées
+  const parsedOptions = parsePorteOptions(options);
+  
+  // Valeurs par défaut
+  const defaultOptions = {
+    color: color(0, 200),
+    sprite: null,
+    customDraw: null,
+    onEnter: null,
+    alpha: 255
+  };
+  
+  // Fusionner les options avec les valeurs par défaut
+  const porteOptions = Object.assign(defaultOptions, parsedOptions);
+  
+  // Dessin de la porte
+  push();
   rectMode(CENTER);
-  rect(x, y, w, h);
+  
+  if (porteOptions.customDraw && typeof porteOptions.customDraw === 'function') {
+    // Utiliser la fonction de dessin personnalisée
+    porteOptions.customDraw(x, y, w, h, porteOptions);
+  } else if (porteOptions.sprite) {
+    // Utiliser un sprite personnalisé
+    tint(255, porteOptions.alpha);
+    imageMode(CENTER);
+    image(porteOptions.sprite, x, y, w, h);
+  } else {
+    // Dessin par défaut avec couleur personnalisée
+    let porteColor = porteOptions.color;
+    porteColor.setAlpha(porteOptions.alpha);
+    fill(porteColor);
+    noStroke();
+    rect(x, y, w, h);
+  }
+  
+  pop();
   
   // Créer un élément éditable si demandé
   if (createEditable && typeof createEditablePorte === 'function') {
-    createEditablePorte(x - w/2, y - h/2, w, h, idDest, sX, sY);
+    createEditablePorte(x - w/2, y - h/2, w, h, idDest, sX, sY, porteOptions);
   }
 
+  // Détection de collision et téléportation
   if (abs(user.x - x) < w/2 + 16 && abs(user.y - y) < h/2 + 16) {
+    // Appeler la fonction personnalisée si elle existe
+    if (porteOptions.onEnter && typeof porteOptions.onEnter === 'function') {
+      porteOptions.onEnter(idDest, sX, sY);
+    }
+    
+    // Téléportation par défaut
     currentView = idDest;
     user.x = sX;
     user.y = sY;

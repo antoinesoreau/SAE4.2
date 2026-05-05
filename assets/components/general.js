@@ -200,3 +200,26 @@ function plateforme(x, y, w, h, createEditable = false) {
     }
   }
 }
+
+function plafond(x, y, w, h) {
+  // Couleur plus claire que les plateformes pour différencier le plafond
+  fill(120, 100, 80);
+  noStroke();
+  rectMode(CORNER);
+  rect(x, y, w, h);
+  
+  // Ajout d'ombres pour donner un effet de profondeur
+  fill(80, 70, 60, 100);
+  rect(x, y + h - 5, w, 5);
+}
+
+function lumiereExterieur(x, y, w, h) {
+  // Crée un dégradé de blanc opaque à transparent
+  for (let i = 0; i <= h; i++) {
+    let alpha = map(i, 0, h, 255, 0); // Blanc opaque en haut, transparent en bas
+    fill(255, 255, 255, alpha);
+    noStroke();
+    rectMode(CORNER);
+    rect(x, y + i, w, 1);
+  }
+}

@@ -35,6 +35,11 @@ function draw() {
   let View = views[currentView];
   View.render();
   
+  // Mettre à jour l'animation des torches
+  if (typeof updateTorcheAnimation === 'function') {
+    updateTorcheAnimation();
+  }
+  
   // N'afficher les blocs que si on n'est pas en mode éditeur
   if (typeof editorMode === 'undefined' || !editorMode) {
     View.displayContent(); // Affiche les blocs de la salle

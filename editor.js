@@ -67,6 +67,20 @@ const BLOCK_TYPES = {
     hitbox: 'rectangle',
     coordSystem: 'corner', // Coin supérieur gauche
     defaultParams: {}
+  },
+  torche: {
+    name: 'torche',
+    displayName: 'Torche',
+    defaultSize: { w: 40, h: 60 },
+    drawFunction: 'torcheMurale',
+    parameters: ['x', 'y', 'options'],
+    color: [255, 140, 0],
+    hitbox: 'rectangle',
+    coordSystem: 'center', // Centre de la torche
+    defaultParams: {
+      scale: 1.0,
+      lit: true
+    }
   }
 };
 
@@ -108,6 +122,19 @@ class EditableBlock {
     if (config.customDraw && typeof config.customDraw === 'function') {
       // Utiliser la fonction de dessin personnalisée
       config.customDraw(this);
+    } else if (this.type === 'torche') {
+      // Dessin spécial pour les torches
+      push();
+      if (window[config.drawFunction] && typeof window[config.drawFunction] === 'function') {
+        window[config.drawFunction](this.x, this.y, this.params);
+      } else {
+        // Dessin de secours si la fonction n'est pas disponible
+        fill(config.color[0], config.color[1], config.color[2]);
+        noStroke();
+        rectMode(CENTER);
+        rect(this.x, this.y, this.w, this.h);
+      }
+      pop();
     } else {
       // Dessin par défaut basé sur la configuration et le système de coordonnées
       push(); // Sauvegarder le contexte pour ne pas affecter l'interface
@@ -134,8 +161,8 @@ class EditableBlock {
   contains(px, py) {
     const config = this.config;
     
-    if (config.coordSystem === 'center' && this.type === 'porte') {
-      // Portes : système centre - hitbox rectangulaire centrée
+    if (config.coordSystem === 'center' && (this.type === 'porte' || this.type === 'torche')) {
+      // Portes et torches : système centre - hitbox rectangulaire centrée
       return px >= this.x - this.w/2 && px <= this.x + this.w/2 &&
              py >= this.y - this.h/2 && py <= this.y + this.h/2;
     } else if (config.coordSystem === 'base' && this.type === 'pique') {
@@ -153,8 +180,8 @@ class EditableBlock {
   moveTo(x, y) {
     const config = this.config;
     
-    if (config.coordSystem === 'center' && this.type === 'porte') {
-      // Portes : le point x,y est le centre
+    if (config.coordSystem === 'center' && (this.type === 'porte' || this.type === 'torche')) {
+      // Portes et torches : le point x,y est le centre
       this.x = x;
       this.y = y;
     } else if (config.coordSystem === 'base' && this.type === 'pique') {
@@ -169,8 +196,8 @@ class EditableBlock {
     
     // Alignement sur la grille si activée
     if (showGrid) {
-      if (config.coordSystem === 'center' && this.type === 'porte') {
-        // Pour les portes, aligner le centre
+      if (config.coordSystem === 'center' && (this.type === 'porte' || this.type === 'torche')) {
+        // Pour les portes et torches, aligner le centre
         this.x = Math.round(this.x / gridSize) * gridSize;
         this.y = Math.round(this.y / gridSize) * gridSize;
       } else {
@@ -190,6 +217,34 @@ class EditableBlock {
     if (this.type === 'pique') {
       // Piques : x,y sont la base, taille = w
       params = [Math.round(this.x), Math.round(this.y), Math.round(this.w)];
+    } else if (this.type === 'torche') {
+      // Torches : x,y sont le centre
+      params = [
+        Math.round(this.x), 
+        Math.round(this.y)
+      ];
+      
+      // Gérer les options de la torche
+      let options = {};
+      if (this.params.scale && this.params.scale !== 1.0) {
+        options.scale = this.params.scale;
+      }
+      if (this.params.lit !== undefined && this.params.lit !== true) {
+        options.lit = this.params.lit;
+      }
+      
+      if (Object.keys(options).length > 0) {
+        // Formater les options pour le code
+        let optionsStr = '{ ';
+        let optionPairs = [];
+        for (let [key, value] of Object.entries(options)) {
+          optionPairs.push(`${key}: ${typeof value === 'string' ? `"${value}"` : value}`);
+        }
+        optionsStr += optionPairs.join(', ') + ' }';
+        params.push(optionsStr);
+      } else {
+        params.push('{}');
+      }
     } else if (this.type === 'porte') {
       // Portes : x,y sont le centre
       params = [
@@ -248,6 +303,11 @@ class EditableBlock {
       properties.push(
         { name: 'taille', value: Math.round(this.w), type: 'number' }
       );
+    } else if (this.type === 'torche') {
+      properties.push(
+        { name: 'scale', value: this.params.scale || 1.0, type: 'number' },
+        { name: 'lit', value: this.params.lit !== false, type: 'boolean' }
+      );
     }
     
     return properties;
@@ -268,6 +328,12 @@ class EditableBlock {
       this.w = taille;
       this.h = taille;
       this.params.taille = taille;
+    } else if (this.type === 'torche') {
+      if (name === 'scale') {
+        this.params.scale = parseFloat(value) || 1.0;
+      } else if (name === 'lit') {
+        this.params.lit = value === 'true' || value === true;
+      }
     }
   }
 }
@@ -385,8 +451,8 @@ function exportViewCode() {
   
   // Trier les éléments par type pour une meilleure lisibilité
   const sortedElements = [...editableElements].sort((a, b) => {
-    // Ordre: plateformes, murs, portes, piques
-    const order = { 'plateforme': 0, 'mur': 1, 'porte': 2, 'pique': 3 };
+    // Ordre: plateformes, murs, torches, portes, piques
+    const order = { 'plateforme': 0, 'mur': 1, 'torche': 2, 'porte': 3, 'pique': 4 };
     return (order[a.type] || 99) - (order[b.type] || 99);
   });
   
@@ -701,6 +767,14 @@ function createEditableBlock(type, ...args) {
       const [x, y, taille] = args;
       // Les piques utilisent x,y comme base du triangle
       element = new EditableBlock(type, x, y, taille, taille, { taille });
+    } else if (type === 'torche') {
+      const [x, y, options] = args;
+      // Les torches utilisent x,y comme centre
+      const torcheOptions = options || {};
+      element = new EditableBlock(type, x, y, config.defaultSize.w, config.defaultSize.h, {
+        scale: torcheOptions.scale || 1.0,
+        lit: torcheOptions.lit !== false
+      });
     } else if (type === 'porte') {
       const [x, y, w, h, idDest, sX, sY, options] = args;
       // Les portes utilisent x,y comme centre

@@ -5,28 +5,48 @@ function setupTempleViews(views) {
   // Entrée temple
   views["entree_temple"] = new View("Couloir secret", backgroundDesertTemple, "SIDE");
   views["entree_temple"].displayContent = function() {
-    // Sol principal
-    plateforme(0, height - 64, width, 64);
-    
-    // Plateformes à différents niveaux
-    plateforme(480, 640, 128, 24);
-    plateforme(900, 520, 700, 24);
-    plateforme(880, 540, 720, 24);
-    plateforme(480, 380, 180, 24);
-    plateforme(280, 280, 180, 24);
+    // Sol
+    plateforme(0, height - 300, width, 300);
+    // plafond
+    plateforme(100, 0, width - 100, 300);
 
-    // Rangée de piques
-    pique(645, 740, 48);
-    pique(760, 740, 48);
-    pique(600, 740, 48);
-    pique(715, 740, 48);
+    // Torches décoratives sur les murs
+    torcheMurale(3226, 374, { scale: 1.7 });
+    torcheMurale(2628, 374, { scale: 1.7 });
+    torcheMurale(2026, 374, { scale: 1.7 });
+    torcheMurale(1436, 374, { scale: 1.7 });
+    torcheMurale(842, 374, { scale: 1.7 });
+    torcheMurale(240, 374, { scale: 1.7 });
+
     
-    // Mur décoratif
-    fill(150, 100, 50);
-    rect(0, 0, 48, height);
-    rect(width - 48, 0, 48, height);
+    // Porte échelle en corde vers l'entrée
+    porte(46, 250, 60, 500, "entree", 300, 704, porteEchelleCorde, {});
+    // Porte vers temple_2
+    porte(width - 50, 400, 110, 200, "temple_2", 150, height - 200, porteTemple, {});
+    // Lumière forte venant de l'extérieur
+    lumiereExterieur(0, 0, 100, 100);
+  };
+
+
+  // Entrée temple
+  views["temple_2"] = new View("Couloir secret", backgroundDesertTemple, "SIDE");
+  views["temple_2"].displayContent = function() {
+    // Sol
+    plateforme(0, height - 300, width, 300);
+    // plafond
+    plateforme(0, 0, width, 300);
+
+    // Torches décoratives sur les murs
+    torcheMurale(3226, 374, { scale: 1.7 });
+    torcheMurale(2628, 374, { scale: 1.7 });
+    torcheMurale(2026, 374, { scale: 1.7 });
+    torcheMurale(1436, 374, { scale: 1.7 });
+    torcheMurale(842, 374, { scale: 1.7 });
+    torcheMurale(240, 374, { scale: 1.7 });
+
     
-    // Porte de retour 2D vers l'entrée
-    porte(100, 100, 80, 96, "entree", 300, height - 96, porteTemple);
+    // Porte de retour vers entree_temple
+    porte(50, 400, 110, 200, "entree_temple", width - 150, height - 200, porteTemple, {});
+
   };
 }

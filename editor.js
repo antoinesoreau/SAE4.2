@@ -110,6 +110,7 @@ class EditableBlock {
       config.customDraw(this);
     } else {
       // Dessin par défaut basé sur la configuration et le système de coordonnées
+      push(); // Sauvegarder le contexte pour ne pas affecter l'interface
       fill(config.color[0], config.color[1], config.color[2]);
       noStroke();
       
@@ -125,6 +126,7 @@ class EditableBlock {
         rectMode(CORNER);
         rect(this.x, this.y, this.w, this.h);
       }
+      pop(); // Restaurer le contexte
     }
   }
 
@@ -406,6 +408,8 @@ function exportViewCode() {
 function drawEditorInterface() {
   if (!editorMode) return;
   
+  push(); // Protéger le contexte de l'interface
+  
   // Fond semi-transparent pour l'interface
   fill(0, 150);
   rect(10, 50, 400, 240);
@@ -459,7 +463,9 @@ function drawEditorInterface() {
     text("Appuyez sur E pour éditer", width - 310, yOffset + 10);
   }
   
-  // Panneau d'édition des propriétés
+  pop(); // Restaurer le contexte
+  
+  // Panneau d'édition des propriétés (a son propre push/pop)
   if (editingProperties && selectedElement) {
     drawPropertyPanel();
   }

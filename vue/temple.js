@@ -3,12 +3,7 @@
 function setupTempleViews(views) {
   
   // Entrée temple
-  views["entree_temple"] = new View("Couloir secret", {
-    type: 'gradient',
-    color1: color(255, 200, 150),
-    color2: color(200, 150, 100),
-    direction: 'vertical'
-  }, "SIDE");
+  views["entree_temple"] = new View("Couloir secret", backgroundDesertTemple, "SIDE");
   views["entree_temple"].displayContent = function() {
     // Sol principal
     plateforme(0, height - 64, width, 64);

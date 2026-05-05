@@ -388,3 +388,78 @@ function backgroundTemple(params = {}) {
   fill(80, 50, 30);
   rect(0, 0, width, height * 0.1);
 }
+
+// Fonction : Mur de temple du désert (Sable, Piliers romains et Ruines)
+function backgroundDesertTemple(params = {}) {
+  let sandColor = color(214, 187, 158);
+  let stoneColor = color(222, 184, 135);
+  let shadowColor = color(194, 154, 108);
+  
+  // Fond principal (Mur de sable)
+  background(sandColor);
+  
+  // 1. Dessiner les pierres apparentes (Style Ruine)
+  randomSeed(42); // Graine fixe pour la consistance
+  noStroke();
+  for (let i = 0; i < 40; i++) {
+    let x = random(width);
+    let y = random(height);
+    let stoneW = random(40, 100);
+    let stoneH = random(20, 50);
+    
+    // Ombre de la pierre
+    fill(shadowColor);
+    rect(x + 2, y + 2, stoneW, stoneH, 3);
+    // Pierre
+    fill(stoneColor);
+    rect(x, y, stoneW, stoneH, 3);
+    
+    // Détails de fissures sur certaines pierres
+    if (random() > 0.7) {
+      stroke(shadowColor);
+      strokeWeight(1);
+      line(x + 5, y + 5, x + 20, y + 15);
+      noStroke();
+    }
+  }
+
+  // 2. Dessiner les piliers (Style Romain)
+  let pillarSpacing = 300;
+  for (let x = 50; x < width + pillarSpacing; x += pillarSpacing) {
+    let pWidth = 70;
+    
+    // Ombre portée du pilier sur le mur
+    fill(0, 0, 0, 40);
+    rect(x + 15, 0, pWidth, height);
+    
+    // Corps du pilier (Base)
+    fill(stoneColor);
+    rect(x, 0, pWidth, height);
+    
+    // Cannelures (Lignes verticales typiques du style romain)
+    stroke(shadowColor);
+    strokeWeight(2);
+    for (let j = 1; j < 4; j++) {
+      let lineX = x + (j * pWidth / 4);
+      line(lineX, 0, lineX, height);
+    }
+    noStroke();
+    
+    // Chapiteau et Base (Détails horizontaux)
+    fill(shadowColor);
+    // Haut
+    rect(x - 10, 20, pWidth + 20, 15);
+    rect(x - 5, 45, pWidth + 10, 10);
+    // Bas
+    rect(x - 10, height - 40, pWidth + 20, 15);
+    rect(x - 5, height - 65, pWidth + 10, 10);
+  }
+  
+  // 3. Effet de grain/sable final
+  for (let i = 0; i < 500; i++) {
+    fill(255, 255, 255, 30);
+    ellipse(random(width), random(height), 1, 1);
+  }
+  
+  randomSeed(); // Réinitialiser la graine pour le reste du projet
+}

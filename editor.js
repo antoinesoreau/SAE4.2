@@ -81,6 +81,45 @@ const BLOCK_TYPES = {
       scale: 1.0,
       lit: true
     }
+  },
+  murPuzzle: {
+    name: 'murPuzzle',
+    displayName: 'Mur Puzzle',
+    defaultSize: { w: 100, h: 200 }, // Taille réduite avec écart/2 entre stèle et porte
+    drawFunction: 'murPuzzle',
+    parameters: ['steleX', 'steleY', 'porteX', 'porteY', 'porteW', 'porteH', 'puzzleId'],
+    color: [187, 155, 114],
+    hitbox: 'rectangle',
+    coordSystem: 'corner', // Coin supérieur gauche
+    defaultParams: {
+      puzzleId: 'default'
+    }
+  },
+  stelePuzzle: {
+    name: 'stelePuzzle',
+    displayName: 'Stèle Puzzle',
+    defaultSize: { w: 60, h: 80 },
+    drawFunction: 'stelePuzzle',
+    parameters: ['x', 'y', 'puzzleId'],
+    color: [194, 178, 128],
+    hitbox: 'rectangle',
+    coordSystem: 'center', // Centre de la stèle
+    defaultParams: {
+      puzzleId: 'default'
+    }
+  },
+  porteCoulissante: {
+    name: 'porteCoulissante',
+    displayName: 'Porte Coulissante',
+    defaultSize: { w: 50, h: 200 },
+    drawFunction: 'porteCoulissante',
+    parameters: ['x', 'y', 'w', 'h', 'puzzleId'],
+    color: [187, 155, 114],
+    hitbox: 'rectangle',
+    coordSystem: 'corner', // Coin supérieur gauche
+    defaultParams: {
+      puzzleId: 'default'
+    }
   }
 };
 
@@ -132,6 +171,53 @@ class EditableBlock {
         fill(config.color[0], config.color[1], config.color[2]);
         noStroke();
         rectMode(CENTER);
+        rect(this.x, this.y, this.w, this.h);
+      }
+      pop();
+    } else if (this.type === 'murPuzzle') {
+      // Dessin spécial pour le mur puzzle
+      push();
+      if (window[config.drawFunction] && typeof window[config.drawFunction] === 'function') {
+        window[config.drawFunction](
+          this.params.steleX, 
+          this.params.steleY, 
+          this.params.porteX, 
+          this.params.porteY, 
+          this.params.porteW, 
+          this.params.porteH, 
+          this.params.puzzleId
+        );
+      } else {
+        // Dessin de secours si la fonction n'est pas disponible
+        fill(config.color[0], config.color[1], config.color[2]);
+        noStroke();
+        rectMode(CORNER);
+        rect(this.x, this.y, this.w, this.h);
+      }
+      pop();
+    } else if (this.type === 'stelePuzzle') {
+      // Dessin spécial pour la stèle puzzle
+      push();
+      if (window[config.drawFunction] && typeof window[config.drawFunction] === 'function') {
+        window[config.drawFunction](this.x, this.y, this.params.puzzleId);
+      } else {
+        // Dessin de secours si la fonction n'est pas disponible
+        fill(config.color[0], config.color[1], config.color[2]);
+        noStroke();
+        rectMode(CENTER);
+        rect(this.x, this.y, this.w, this.h);
+      }
+      pop();
+    } else if (this.type === 'porteCoulissante') {
+      // Dessin spécial pour la porte coulissante
+      push();
+      if (window[config.drawFunction] && typeof window[config.drawFunction] === 'function') {
+        window[config.drawFunction](this.x, this.y, this.w, this.h, this.params.puzzleId);
+      } else {
+        // Dessin de secours si la fonction n'est pas disponible
+        fill(config.color[0], config.color[1], config.color[2]);
+        noStroke();
+        rectMode(CORNER);
         rect(this.x, this.y, this.w, this.h);
       }
       pop();
@@ -188,6 +274,28 @@ class EditableBlock {
       // Piques : le point x,y est la base du triangle
       this.x = x;
       this.y = y;
+    } else if (this.type === 'murPuzzle') {
+      // Mur puzzle : déplacer toutes les coordonnées en fonction du déplacement
+      const deltaX = x - this.x;
+      const deltaY = y - this.y;
+      
+      // Mettre à jour la position de référence
+      this.x = x;
+      this.y = y;
+      
+      // Mettre à jour tous les paramètres de coordonnées
+      if (this.params.steleX !== undefined) this.params.steleX += deltaX;
+      if (this.params.steleY !== undefined) this.params.steleY += deltaY;
+      if (this.params.porteX !== undefined) this.params.porteX += deltaX;
+      if (this.params.porteY !== undefined) this.params.porteY += deltaY;
+    } else if (this.type === 'stelePuzzle') {
+      // Stèle puzzle : système de coordonnées centre
+      this.x = x;
+      this.y = y;
+    } else if (this.type === 'porteCoulissante') {
+      // Porte coulissante : système de coordonnées coin supérieur gauche
+      this.x = x - this.w / 2;
+      this.y = y - this.h / 2;
     } else {
       // Murs et plateformes : le point x,y est le coin supérieur gauche
       this.x = x - this.w / 2;
@@ -198,6 +306,28 @@ class EditableBlock {
     if (showGrid) {
       if (config.coordSystem === 'center' && (this.type === 'porte' || this.type === 'torche')) {
         // Pour les portes et torches, aligner le centre
+        this.x = Math.round(this.x / gridSize) * gridSize;
+        this.y = Math.round(this.y / gridSize) * gridSize;
+      } else if (this.type === 'murPuzzle') {
+        // Pour le mur puzzle, aligner la position de référence
+        const oldX = this.x;
+        const oldY = this.y;
+        this.x = Math.round(this.x / gridSize) * gridSize;
+        this.y = Math.round(this.y / gridSize) * gridSize;
+        
+        // Ajuster les paramètres en conséquence
+        const gridDeltaX = this.x - oldX;
+        const gridDeltaY = this.y - oldY;
+        if (this.params.steleX !== undefined) this.params.steleX += gridDeltaX;
+        if (this.params.steleY !== undefined) this.params.steleY += gridDeltaY;
+        if (this.params.porteX !== undefined) this.params.porteX += gridDeltaX;
+        if (this.params.porteY !== undefined) this.params.porteY += gridDeltaY;
+      } else if (this.type === 'stelePuzzle') {
+        // Pour la stèle puzzle, aligner le centre
+        this.x = Math.round(this.x / gridSize) * gridSize;
+        this.y = Math.round(this.y / gridSize) * gridSize;
+      } else if (this.type === 'porteCoulissante') {
+        // Pour la porte coulissante, aligner le coin
         this.x = Math.round(this.x / gridSize) * gridSize;
         this.y = Math.round(this.y / gridSize) * gridSize;
       } else {
@@ -217,6 +347,33 @@ class EditableBlock {
     if (this.type === 'pique') {
       // Piques : x,y sont la base, taille = w
       params = [Math.round(this.x), Math.round(this.y), Math.round(this.w)];
+    } else if (this.type === 'murPuzzle') {
+      // Mur puzzle : utiliser les coordonnées stockées dans les paramètres
+      params = [
+        Math.round(this.params.steleX || this.x),
+        Math.round(this.params.steleY || this.y),
+        Math.round(this.params.porteX || this.x + 50),
+        Math.round(this.params.porteY || this.y),
+        Math.round(this.params.porteW || 50),
+        Math.round(this.params.porteH || 200),
+        `"${this.params.puzzleId || 'default'}"`
+      ];
+    } else if (this.type === 'stelePuzzle') {
+      // Stèle puzzle : utiliser les coordonnées du centre
+      params = [
+        Math.round(this.x),
+        Math.round(this.y),
+        `"${this.params.puzzleId || 'default'}"`
+      ];
+    } else if (this.type === 'porteCoulissante') {
+      // Porte coulissante : utiliser les coordonnées du coin supérieur gauche
+      params = [
+        Math.round(this.x),
+        Math.round(this.y),
+        Math.round(this.w),
+        Math.round(this.h),
+        `"${this.params.puzzleId || 'default'}"`
+      ];
     } else if (this.type === 'torche') {
       // Torches : x,y sont le centre
       params = [
@@ -752,6 +909,21 @@ function handleEditorKeyTyped() {
 // ==========================================
 // FONCTIONS DE CRÉATION D'ÉLÉMENTS
 // ==========================================
+
+// Fonction spécifique pour créer un mur puzzle éditable
+function createEditableMurPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId) {
+  return createEditableBlock('murPuzzle', steleX, steleY, porteX, porteY, porteW, porteH, puzzleId);
+}
+
+// Fonction spécifique pour créer une stèle puzzle éditable
+function createEditableStelePuzzle(x, y, puzzleId) {
+  return createEditableBlock('stelePuzzle', x, y, puzzleId);
+}
+
+// Fonction spécifique pour créer une porte coulissante éditable
+function createEditablePorteCoulissante(x, y, w, h, puzzleId) {
+  return createEditableBlock('porteCoulissante', x, y, w, h, puzzleId);
+}
 function createEditableBlock(type, ...args) {
   let element;
   const config = BLOCK_TYPES[type];
@@ -783,6 +955,34 @@ function createEditableBlock(type, ...args) {
         sX: sX || 0, 
         sY: sY || 0, 
         options: options || {} 
+      });
+    } else if (type === 'murPuzzle') {
+      const [steleX, steleY, porteX, porteY, porteW, porteH, puzzleId] = args;
+      // Le mur puzzle utilise le coin supérieur gauche comme référence
+      // Réduire l'écart entre stèle et porte de moitié
+      const ecartReduit = (porteX - steleX) / 2;
+      const nouvellePorteX = steleX + ecartReduit;
+      
+      element = new EditableBlock(type, steleX, steleY, config.defaultSize.w, config.defaultSize.h, {
+        steleX: steleX,
+        steleY: steleY,
+        porteX: nouvellePorteX,
+        porteY: porteY,
+        porteW: porteW,
+        porteH: porteH,
+        puzzleId: puzzleId || 'default'
+      });
+    } else if (type === 'stelePuzzle') {
+      const [x, y, puzzleId] = args;
+      // La stèle utilise x,y comme centre
+      element = new EditableBlock(type, x, y, config.defaultSize.w, config.defaultSize.h, {
+        puzzleId: puzzleId || 'default'
+      });
+    } else if (type === 'porteCoulissante') {
+      const [x, y, w, h, puzzleId] = args;
+      // La porte coulissante utilise le coin supérieur gauche
+      element = new EditableBlock(type, x, y, w, h, {
+        puzzleId: puzzleId || 'default'
       });
     } else {
       // Pour mur et plateforme (positionnement avec coin supérieur gauche)

@@ -223,3 +223,779 @@ function lumiereExterieur(x, y, w, h) {
     rect(x, y + i, w, 1);
   }
 }
+
+/**
+ * Crée un bloc interactif composé d'une stèle avec puzzle et d'une porte qui s'ouvre.
+ * @param {number} steleX - Position X de la stèle
+ * @param {number} steleY - Position Y de la stèle
+ * @param {number} porteX - Position X de la porte/pierre
+ * @param {number} porteY - Position Y de la porte/pierre
+ * @param {number} porteW - Largeur de la porte
+ * @param {number} porteH - Hauteur de la porte
+ * @param {string} puzzleId - Identifiant unique pour ce puzzle
+ * @param {boolean} createEditable - Si vrai, crée des éléments éditables
+ */
+function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'default', createEditable = false) {
+  // Réduire l'écart entre la stèle et la porte de moitié
+  const ecartReduit = (porteX - steleX) / 2;
+  const nouvellePorteX = steleX + ecartReduit;
+  
+  // Initialiser le stockage de puzzles si nécessaire
+  if (!window.puzzlesResolus) {
+    window.puzzlesResolus = {};
+  }
+  
+  // Initialiser l'état global de popup
+  if (!window.puzzlePopupActive) {
+    window.puzzlePopupActive = false;
+  }
+  
+  // État du puzzle
+  if (!window.puzzlesResolus[puzzleId]) {
+    window.puzzlesResolus[puzzleId] = {
+      resolu: false,
+      sequence: [],
+      sequenceCorrecte: [1, 2, 3, 4], // Séquence à deviner
+      indexActuel: 0,
+      symboles: ['△', '○', '□', '◇'],
+      popupActive: false,
+      symboleSelectionne: 0,
+      porteY: porteY, // Position Y originale de la porte
+      porteOuverte: false,
+      animationPorte: 0
+    };
+  }
+  
+  let puzzle = window.puzzlesResolus[puzzleId];
+  
+  // Mettre à jour l'état global de popup
+  window.puzzlePopupActive = puzzle.popupActive;
+  
+  // ===== MESSAGE D'INCITATION =====
+  if (!puzzle.resolu && !puzzle.popupActive && dist(user.x, user.y, steleX, steleY) < 100) {
+    push();
+    fill(255, 255, 255, 200);
+    rectMode(CENTER);
+    rect(steleX, steleY - 100, 200, 30, 5);
+    fill(0);
+    textAlign(CENTER, CENTER);
+    textSize(14);
+    text("Appuyez sur E pour activer la stèle", steleX, steleY - 100);
+    pop();
+  }
+  
+  // ===== POPUP DU PUZZLE =====
+  if (puzzle.popupActive) {
+    push();
+    
+    // Fond semi-transparent
+    fill(0, 0, 0, 200);
+    rect(0, 0, width, height);
+    
+    // Popup de la stèle agrandie
+    rectMode(CENTER);
+    fill(194, 178, 128);
+    rect(width/2, height/2, 600, 450, 15);
+    
+    // Bordure dorée
+    stroke(200, 170, 100);
+    strokeWeight(4);
+    noFill();
+    rect(width/2, height/2, 580, 430, 12);
+    noStroke();
+    
+    // Titre
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(28);
+    text("Stèle Mystérieuse", width/2, height/2 - 180);
+    
+    // Zone des symboles
+    textSize(60);
+    for (let i = 0; i < 4; i++) {
+      let symX = width/2 - 90 + (i * 60);
+      let symY = height/2 - 60;
+      
+      // Highlight du symbole actuel
+      if (i === puzzle.indexActuel) {
+        fill(255, 255, 200, 100);
+        rect(symX, symY, 50, 50, 8);
+      }
+      
+      // Couleur du symbole
+      if (i < puzzle.sequence.length) {
+        if (puzzle.sequence[i] === puzzle.sequenceCorrecte[i]) {
+          fill(100, 200, 100); // Vert clair si correct
+        } else {
+          fill(200, 100, 100); // Rouge si incorrect
+        }
+      } else {
+        fill(150, 150, 200); // Bleu gris si non sélectionné
+      }
+      
+      text(puzzle.symboles[puzzle.sequence[i] - 1] || '?', symX, symY);
+    }
+    
+    // Sélecteur de symboles
+    textSize(40);
+    for (let i = 0; i < 4; i++) {
+      let selX = width/2 - 90 + (i * 60);
+      let selY = height/2 + 80;
+      
+      // Highlight du sélecteur actuel
+      if (i === puzzle.symboleSelectionne) {
+        fill(255, 255, 200, 150);
+        rect(selX, selY, 50, 50, 8);
+      }
+      
+      fill(200, 200, 200);
+      text(puzzle.symboles[i], selX, selY);
+    }
+    
+    // Instructions
+    fill(255, 255, 255);
+    textSize(18);
+    text("← → : Choisir un symbole | ESPACE : Valider | ÉCHAP : Quitter", width/2, height/2 + 160);
+    
+    pop();
+  }
+  
+  // ===== DESSIN DE LA STÈLE (normal) =====
+  if (!puzzle.popupActive) {
+    push();
+    rectMode(CENTER);
+    
+    // Base de la stèle (grès)
+    fill(194, 178, 128);
+    rect(steleX, steleY, 60, 80, 5);
+    
+    // Face de la stèle (sable clair)
+    fill(238, 203, 173);
+    rect(steleX, steleY - 10, 50, 60, 3);
+    
+    // Symboles sur la stèle (miniature)
+    textAlign(CENTER, CENTER);
+    textSize(16);
+    
+    for (let i = 0; i < 4; i++) {
+      let symX = steleX - 15 + (i * 10);
+      let symY = steleY - 10;
+      
+      if (puzzle.resolu) {
+        fill(50, 200, 50); // Vert si résolu
+      } else {
+        fill(100, 100, 150); // Bleu gris si non résolu
+      }
+      
+      text(puzzle.symboles[i], symX, symY);
+    }
+    
+    // Indicateur d'interaction
+    if (!puzzle.resolu && dist(user.x, user.y, steleX, steleY) < 100) {
+      fill(255, 255, 255, 150);
+      textSize(12);
+      text("E", steleX, steleY + 35);
+    }
+    
+    pop();
+  }
+  
+  // ===== ANIMATION DE LA PORTE =====
+  if (puzzle.resolu && !puzzle.porteOuverte) {
+    puzzle.porteOuverte = true;
+  }
+  
+  if (puzzle.porteOuverte && puzzle.animationPorte < porteH) {
+    puzzle.animationPorte += 2; // Vitesse d'animation
+  }
+  
+  // ===== DESSIN DE LA PORTE/PIERRE =====
+  push();
+  rectMode(CORNER);
+  
+  let porteYActuelle = porteY;
+  if (puzzle.porteOuverte) {
+    porteYActuelle = porteY - puzzle.animationPorte;
+  }
+  
+  if (!puzzle.resolu) {
+    // Porte fermée (pierres apparentes)
+    
+    // Rectangle de fond pour combler les trous
+    fill(160, 140, 100);
+    noStroke();
+    rect(nouvellePorteX, porteYActuelle, 50, porteH);
+    
+    // Pierres individuelles
+    let pierreColors = [
+      [187, 155, 114],
+      [195, 163, 122],
+      [179, 147, 106],
+      [203, 171, 130],
+      [175, 143, 102]
+    ];
+    
+    let pierreIndex = 0;
+    for (let y = 0; y < porteH; y += 25) {
+      for (let x = 0; x < 50; x += 25) {
+        // Alternance pour effet de maçonnerie
+        let offsetX = (y / 25) % 2 === 0 ? 0 : 12;
+        let pierreX = nouvellePorteX + x + offsetX;
+        let pierreY = porteYActuelle + y;
+        
+        // Ne pas dépasser les limites
+        if (pierreX + 25 <= nouvellePorteX + 50) {
+          // Pierre individuelle
+          fill(pierreColors[pierreIndex % pierreColors.length]);
+          stroke(140, 120, 80);
+          strokeWeight(2);
+          rect(pierreX, pierreY, 25, 25, 3);
+          
+                    
+                    
+          pierreIndex++;
+        }
+      }
+    }
+    
+    noStroke();
+    
+    // Ombre portée
+    fill(0, 0, 0, 30);
+    rect(nouvellePorteX + 5, porteYActuelle + porteH, 40, 5);
+    
+  } else {
+    // Porte ouverte (animation avec pierres)
+    if (puzzle.animationPorte < porteH) {
+      // Rectangle de fond pour combler les trous pendant l'animation
+      fill(160, 140, 100);
+      noStroke();
+      rect(nouvellePorteX, porteYActuelle, 50, porteH);
+      
+      // Pierres individuelles pendant l'animation
+      let pierreColors = [
+        [187, 155, 114],
+        [195, 163, 122],
+        [179, 147, 106],
+        [203, 171, 130],
+        [175, 143, 102]
+      ];
+      
+      let pierreIndex = 0;
+      for (let y = 0; y < porteH; y += 25) {
+        for (let x = 0; x < 50; x += 25) {
+          let offsetX = (y / 25) % 2 === 0 ? 0 : 12;
+          let pierreX = nouvellePorteX + x + offsetX;
+          let pierreY = porteYActuelle + y;
+          
+          if (pierreX + 25 <= nouvellePorteX + 50 && pierreY + 25 >= porteYActuelle) {
+            // Pierre individuelle
+            fill(pierreColors[pierreIndex % pierreColors.length]);
+            stroke(140, 120, 80);
+            strokeWeight(2);
+            rect(pierreX, pierreY, 25, 25, 3);
+            
+                        
+            pierreIndex++;
+          }
+        }
+      }
+      
+          }
+    
+    // Ombre au sol quand la porte est ouverte
+    if (puzzle.animationPorte >= porteH) {
+      fill(0, 0, 0, 40);
+      ellipse(nouvellePorteX + 25, porteY + porteH + 5, 40, 8);
+    }
+  }
+  
+  pop();
+  
+  // ===== COLLISIONS =====
+  
+  // Collision avec la porte si fermée
+  if (!puzzle.resolu) {
+    let playerLeft = user.x - 45;
+    let playerRight = user.x + 45;
+    let playerTop = user.y - 60;
+    let playerBottom = user.y + 60;
+    
+    if (playerRight > nouvellePorteX && playerLeft < nouvellePorteX + porteW && 
+        playerBottom > porteY && playerTop < porteY + porteH) {
+      
+      let overlapLeft = playerRight - nouvellePorteX;
+      let overlapRight = (nouvellePorteX + porteW) - playerLeft;
+      let overlapTop = playerBottom - porteY;
+      let overlapBottom = (porteY + porteH) - playerTop;
+      
+      let minOverlap = min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+      
+      if (minOverlap === overlapLeft) {
+        user.x = nouvellePorteX - 45;
+      } else if (minOverlap === overlapRight) {
+        user.x = nouvellePorteX + porteW + 45;
+      } else if (minOverlap === overlapTop) {
+        user.y = porteY - 60;
+      } else if (minOverlap === overlapBottom) {
+        user.y = porteY + porteH + 60;
+      }
+    }
+  }
+  
+  // ===== INTERACTION AVEC LE PUZZLE =====
+  
+  // Ouverture/Fermeture du popup
+  if (!puzzle.resolu && dist(user.x, user.y, steleX, steleY) < 80 && !puzzle.popupActive) {
+    if (keyIsPressed && (key === 'e' || key === 'E')) {
+      puzzle.popupActive = true;
+      puzzle.symboleSelectionne = 0;
+      keyIsPressed = false;
+    }
+  }
+  
+  // Contrôles dans le popup
+  if (puzzle.popupActive) {
+    if (keyIsPressed) {
+      if (keyCode === LEFT_ARROW) {
+        puzzle.symboleSelectionne = (puzzle.symboleSelectionne - 1 + 4) % 4;
+        keyIsPressed = false;
+      } else if (keyCode === RIGHT_ARROW) {
+        puzzle.symboleSelectionne = (puzzle.symboleSelectionne + 1) % 4;
+        keyIsPressed = false;
+      } else if (key === ' ') {
+        // Ajouter le symbole sélectionné
+        puzzle.sequence[puzzle.indexActuel] = puzzle.symboleSelectionne + 1;
+        puzzle.indexActuel++;
+        
+        // Vérifier si la séquence est complète
+        if (puzzle.indexActuel >= puzzle.sequenceCorrecte.length) {
+          let estCorrect = true;
+          for (let i = 0; i < puzzle.sequenceCorrecte.length; i++) {
+            if (puzzle.sequence[i] !== puzzle.sequenceCorrecte[i]) {
+              estCorrect = false;
+              break;
+            }
+          }
+          
+          if (estCorrect) {
+            puzzle.resolu = true;
+            puzzle.popupActive = false;
+          } else {
+            // Réinitialiser après 2 secondes
+            setTimeout(() => {
+              puzzle.sequence = [];
+              puzzle.indexActuel = 0;
+            }, 2000);
+          }
+        }
+        keyIsPressed = false;
+      } else if (keyCode === ESCAPE) {
+        puzzle.popupActive = false;
+        keyIsPressed = false;
+      }
+    }
+  }
+  
+  // Créer des éléments éditables si demandé
+  if (createEditable && typeof createEditableMurPuzzle === 'function') {
+    createEditableMurPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId);
+  }
+}
+
+/**
+ * Crée une stèle de puzzle individuelle.
+ * @param {number} x - Position X de la stèle
+ * @param {number} y - Position Y de la stèle
+ * @param {string} puzzleId - Identifiant unique pour ce puzzle
+ * @param {boolean} createEditable - Si vrai, crée un élément éditable
+ */
+function stelePuzzle(x, y, puzzleId = 'default', createEditable = false) {
+  // Initialiser le stockage de puzzles si nécessaire
+  if (!window.puzzlesResolus) {
+    window.puzzlesResolus = {};
+  }
+  
+  // Initialiser l'état global de popup
+  if (!window.puzzlePopupActive) {
+    window.puzzlePopupActive = false;
+  }
+  
+  // État du puzzle
+  if (!window.puzzlesResolus[puzzleId]) {
+    window.puzzlesResolus[puzzleId] = {
+      resolu: false,
+      sequence: [],
+      sequenceCorrecte: [1, 2, 3, 4], // Séquence à deviner
+      indexActuel: 0,
+      symboles: ['△', '○', '□', '◇'],
+      popupActive: false,
+      symboleSelectionne: 0
+    };
+  }
+  
+  let puzzle = window.puzzlesResolus[puzzleId];
+  
+  // Mettre à jour l'état global de popup
+  window.puzzlePopupActive = puzzle.popupActive;
+  
+  // ===== MESSAGE D'INCITATION =====
+  if (!puzzle.resolu && !puzzle.popupActive && dist(user.x, user.y, x, y) < 100) {
+    push();
+    fill(255, 255, 255, 200);
+    rectMode(CENTER);
+    rect(x, y - 100, 200, 30, 5);
+    fill(0);
+    textAlign(CENTER, CENTER);
+    textSize(14);
+    text("Appuyez sur E pour activer la stèle", x, y - 100);
+    pop();
+  }
+  
+  // ===== POPUP DU PUZZLE =====
+  if (puzzle.popupActive) {
+    push();
+    
+    // Fond semi-transparent
+    fill(0, 0, 0, 200);
+    rect(0, 0, width, height);
+    
+    // Popup de la stèle agrandie
+    rectMode(CENTER);
+    fill(194, 178, 128);
+    rect(width/2, height/2, 600, 450, 15);
+    
+    // Bordure dorée
+    stroke(200, 170, 100);
+    strokeWeight(4);
+    noFill();
+    rect(width/2, height/2, 580, 430, 12);
+    noStroke();
+    
+    // Titre
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(28);
+    text("Stèle Mystérieuse", width/2, height/2 - 180);
+    
+    // Zone des symboles
+    textSize(60);
+    for (let i = 0; i < 4; i++) {
+      let symX = width/2 - 90 + (i * 60);
+      let symY = height/2 - 60;
+      
+      // Highlight du symbole actuel
+      if (i === puzzle.indexActuel) {
+        fill(255, 255, 200, 100);
+        rect(symX, symY, 50, 50, 8);
+      }
+      
+      // Couleur du symbole
+      if (i < puzzle.sequence.length) {
+        if (puzzle.sequence[i] === puzzle.sequenceCorrecte[i]) {
+          fill(100, 200, 100); // Vert clair si correct
+        } else {
+          fill(200, 100, 100); // Rouge si incorrect
+        }
+      } else {
+        fill(150, 150, 200); // Bleu gris si non sélectionné
+      }
+      
+      text(puzzle.symboles[puzzle.sequence[i] - 1] || '?', symX, symY);
+    }
+    
+    // Sélecteur de symboles
+    textSize(40);
+    for (let i = 0; i < 4; i++) {
+      let selX = width/2 - 90 + (i * 60);
+      let selY = height/2 + 80;
+      
+      // Highlight du sélecteur actuel
+      if (i === puzzle.symboleSelectionne) {
+        fill(255, 255, 200, 150);
+        rect(selX, selY, 50, 50, 8);
+      }
+      
+      fill(200, 200, 200);
+      text(puzzle.symboles[i], selX, selY);
+    }
+    
+    // Instructions
+    fill(255, 255, 255);
+    textSize(18);
+    text("← → : Choisir un symbole | ESPACE : Valider | ÉCHAP : Quitter", width/2, height/2 + 160);
+    
+    pop();
+  }
+  
+  // ===== DESSIN DE LA STÈLE (normal) =====
+  if (!puzzle.popupActive) {
+    push();
+    rectMode(CENTER);
+    
+    // Base de la stèle (grès)
+    fill(194, 178, 128);
+    rect(x, y, 60, 80, 5);
+    
+    // Face de la stèle (sable clair)
+    fill(238, 203, 173);
+    rect(x, y - 10, 50, 60, 3);
+    
+    // Symboles sur la stèle (miniature)
+    textAlign(CENTER, CENTER);
+    textSize(16);
+    
+    for (let i = 0; i < 4; i++) {
+      let symX = x - 15 + (i * 10);
+      let symY = y - 10;
+      
+      if (puzzle.resolu) {
+        fill(50, 200, 50); // Vert si résolu
+      } else {
+        fill(100, 100, 150); // Bleu gris si non résolu
+      }
+      
+      text(puzzle.symboles[i], symX, symY);
+    }
+    
+    // Indicateur d'interaction
+    if (!puzzle.resolu && dist(user.x, user.y, x, y) < 100) {
+      fill(255, 255, 255, 150);
+      textSize(12);
+      text("E", x, y + 35);
+    }
+    
+    pop();
+  }
+  
+  // ===== INTERACTION AVEC LE PUZZLE =====
+  
+  // Ouverture/Fermeture du popup
+  if (!puzzle.resolu && dist(user.x, user.y, x, y) < 80 && !puzzle.popupActive) {
+    if (keyIsPressed && (key === 'e' || key === 'E')) {
+      puzzle.popupActive = true;
+      puzzle.symboleSelectionne = 0;
+      keyIsPressed = false;
+    }
+  }
+  
+  // Contrôles dans le popup
+  if (puzzle.popupActive) {
+    if (keyIsPressed) {
+      if (keyCode === LEFT_ARROW) {
+        puzzle.symboleSelectionne = (puzzle.symboleSelectionne - 1 + 4) % 4;
+        keyIsPressed = false;
+      } else if (keyCode === RIGHT_ARROW) {
+        puzzle.symboleSelectionne = (puzzle.symboleSelectionne + 1) % 4;
+        keyIsPressed = false;
+      } else if (key === ' ') {
+        // Ajouter le symbole sélectionné
+        puzzle.sequence[puzzle.indexActuel] = puzzle.symboleSelectionne + 1;
+        puzzle.indexActuel++;
+        
+        // Vérifier si la séquence est complète
+        if (puzzle.indexActuel >= puzzle.sequenceCorrecte.length) {
+          let estCorrect = true;
+          for (let i = 0; i < puzzle.sequenceCorrecte.length; i++) {
+            if (puzzle.sequence[i] !== puzzle.sequenceCorrecte[i]) {
+              estCorrect = false;
+              break;
+            }
+          }
+          
+          if (estCorrect) {
+            puzzle.resolu = true;
+            puzzle.popupActive = false;
+          } else {
+            // Réinitialiser après 2 secondes
+            setTimeout(() => {
+              puzzle.sequence = [];
+              puzzle.indexActuel = 0;
+            }, 2000);
+          }
+        }
+        keyIsPressed = false;
+      } else if (keyCode === ESCAPE) {
+        puzzle.popupActive = false;
+        keyIsPressed = false;
+      }
+    }
+  }
+  
+  // Créer des éléments éditables si demandé
+  if (createEditable && typeof createEditableStelePuzzle === 'function') {
+    createEditableStelePuzzle(x, y, puzzleId);
+  }
+}
+
+/**
+ * Crée une porte coulissante contrôlée par puzzle.
+ * @param {number} x - Position X de la porte
+ * @param {number} y - Position Y de la porte
+ * @param {number} w - Largeur de la porte
+ * @param {number} h - Hauteur de la porte
+ * @param {string} puzzleId - Identifiant du puzzle qui contrôle cette porte
+ * @param {boolean} createEditable - Si vrai, crée un élément éditable
+ */
+function porteCoulissante(x, y, w, h, puzzleId = 'default', createEditable = false) {
+  // Initialiser le stockage de puzzles si nécessaire
+  if (!window.puzzlesResolus) {
+    window.puzzlesResolus = {};
+  }
+  
+  // État du puzzle
+  if (!window.puzzlesResolus[puzzleId]) {
+    window.puzzlesResolus[puzzleId] = {
+      resolu: false,
+      porteY: y, // Position Y originale de la porte
+      porteOuverte: false,
+      animationPorte: 0
+    };
+  }
+  
+  let puzzle = window.puzzlesResolus[puzzleId];
+  
+  // ===== ANIMATION DE LA PORTE =====
+  if (puzzle.resolu && !puzzle.porteOuverte) {
+    puzzle.porteOuverte = true;
+  }
+  
+  if (puzzle.porteOuverte && puzzle.animationPorte < h) {
+    puzzle.animationPorte += 2; // Vitesse d'animation
+  }
+  
+  // ===== DESSIN DE LA PORTE COULISSANTE =====
+  push();
+  rectMode(CORNER);
+  
+  let porteYActuelle = y;
+  if (puzzle.porteOuverte) {
+    porteYActuelle = y - puzzle.animationPorte;
+  }
+  
+  if (!puzzle.resolu) {
+    // Porte fermée (pierres apparentes)
+    
+    // Rectangle de fond pour combler les trous
+    fill(160, 140, 100);
+    noStroke();
+    rect(x, porteYActuelle, w, h);
+    
+    // Pierres individuelles
+    let pierreColors = [
+      [187, 155, 114],
+      [195, 163, 122],
+      [179, 147, 106],
+      [203, 171, 130],
+      [175, 143, 102]
+    ];
+    
+    let pierreIndex = 0;
+    for (let py = 0; py < h; py += 25) {
+      for (let px = 0; px < w; px += 25) {
+        // Alternance pour effet de maçonnerie
+        let offsetX = (py / 25) % 2 === 0 ? 0 : 12;
+        let pierreX = x + px + offsetX;
+        let pierreY = porteYActuelle + py;
+        
+        // Ne pas dépasser les limites
+        if (pierreX + 25 <= x + w) {
+          // Pierre individuelle
+          fill(pierreColors[pierreIndex % pierreColors.length]);
+          stroke(140, 120, 80);
+          strokeWeight(2);
+          rect(pierreX, pierreY, 25, 25, 3);
+          
+          pierreIndex++;
+        }
+      }
+    }
+    
+    noStroke();
+    
+    // Ombre portée
+    fill(0, 0, 0, 30);
+    rect(x + 5, porteYActuelle + h, w - 10, 5);
+    
+  } else {
+    // Porte ouverte (animation avec pierres)
+    if (puzzle.animationPorte < h) {
+      // Rectangle de fond pour combler les trous pendant l'animation
+      fill(160, 140, 100);
+      noStroke();
+      rect(x, porteYActuelle, w, h);
+      
+      // Pierres individuelles pendant l'animation
+      let pierreColors = [
+        [187, 155, 114],
+        [195, 163, 122],
+        [179, 147, 106],
+        [203, 171, 130],
+        [175, 143, 102]
+      ];
+      
+      let pierreIndex = 0;
+      for (let py = 0; py < h; py += 25) {
+        for (let px = 0; px < w; px += 25) {
+          let offsetX = (py / 25) % 2 === 0 ? 0 : 12;
+          let pierreX = x + px + offsetX;
+          let pierreY = porteYActuelle + py;
+          
+          if (pierreX + 25 <= x + w && pierreY + 25 >= porteYActuelle) {
+            // Pierre individuelle
+            fill(pierreColors[pierreIndex % pierreColors.length]);
+            stroke(140, 120, 80);
+            strokeWeight(2);
+            rect(pierreX, pierreY, 25, 25, 3);
+            
+            pierreIndex++;
+          }
+        }
+      }
+    }
+    
+    // Ombre au sol quand la porte est ouverte
+    if (puzzle.animationPorte >= h) {
+      fill(0, 0, 0, 40);
+      ellipse(x + w/2, y + h + 5, w * 0.8, 8);
+    }
+  }
+  
+  pop();
+  
+  // ===== COLLISIONS =====
+  
+  // Collision avec la porte si fermée
+  if (!puzzle.resolu) {
+    let playerLeft = user.x - 45;
+    let playerRight = user.x + 45;
+    let playerTop = user.y - 60;
+    let playerBottom = user.y + 60;
+    
+    if (playerRight > x && playerLeft < x + w && 
+        playerBottom > y && playerTop < y + h) {
+      
+      let overlapLeft = playerRight - x;
+      let overlapRight = (x + w) - playerLeft;
+      let overlapTop = playerBottom - y;
+      let overlapBottom = (y + h) - playerTop;
+      
+      let minOverlap = min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+      
+      if (minOverlap === overlapLeft) {
+        user.x = x - 45;
+      } else if (minOverlap === overlapRight) {
+        user.x = x + w + 45;
+      } else if (minOverlap === overlapTop) {
+        user.y = y - 60;
+      } else if (minOverlap === overlapBottom) {
+        user.y = y + h + 60;
+      }
+    }
+  }
+  
+  // Créer des éléments éditables si demandé
+  if (createEditable && typeof createEditablePorteCoulissante === 'function') {
+    createEditablePorteCoulissante(x, y, w, h, puzzleId);
+  }
+}

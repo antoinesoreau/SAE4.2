@@ -3,7 +3,7 @@ let currentView = "entree";
 let views = {};
 
 function setup() {
-  createCanvas(3840, 800);
+  createCanvas(5760, 1200);
   user = new Player(100, height / 2);
   
   // Initialiser l'éditeur si disponible

@@ -6,8 +6,8 @@ class Player {
   constructor(x, y) {
     this.x = x;
     this.y = y;
-    this.w = 90;
-    this.h = 120;
+    this.w = 190;
+    this.h = 20;
     this.speed = 8;
     this.isMoving = false;
     this.walkingFrame = 0;
@@ -27,43 +27,49 @@ class Player {
   update() {
     this.isMoving = false;
     
-    // Mouvement horizontal (toujours actif)
-    if (keyIsDown(LEFT_ARROW))  { this.x -= this.speed; this.isMoving = true; }
-    if (keyIsDown(RIGHT_ARROW)) { this.x += this.speed; this.isMoving = true; }
+    // Vérifier si une popup de puzzle est active
+    let popupActive = window.puzzlePopupActive || false;
     
-    // Vérifier le type de vue actuelle
-    let currentViewObj = views[currentView];
-    
-    if (currentViewObj && currentViewObj.type === "SIDE") {
-      // Vue de face : physique de plateforme avec saut
-      if (keyIsDown(UP_ARROW) && this.isGrounded) {
-        this.vy = this.jumpPower;
-        this.isGrounded = false;
+    // Bloquer le mouvement si une popup est active
+    if (!popupActive) {
+      // Mouvement horizontal (toujours actif)
+      if (keyIsDown(LEFT_ARROW))  { this.x -= this.speed; this.isMoving = true; }
+      if (keyIsDown(RIGHT_ARROW)) { this.x += this.speed; this.isMoving = true; }
+      
+      // Vérifier le type de vue actuelle
+      let currentViewObj = views[currentView];
+      
+      if (currentViewObj && currentViewObj.type === "SIDE") {
+        // Vue de face : physique de plateforme avec saut
+        if (keyIsDown(UP_ARROW) && this.isGrounded) {
+          this.vy = this.jumpPower;
+          this.isGrounded = false;
+        }
+        
+        // Appliquer la gravité
+        this.vy += this.gravity;
+        this.y += this.vy;
+        
+        // Limiter la vitesse de chute
+        this.vy = constrain(this.vy, -20, 20);
+        
+        // Contraintes pour la vue de face
+        this.x = constrain(this.x, 45, width - 45);
+        this.y = constrain(this.y, 60, height - 60);
+        
+        // Reset si on tombe vraiment trop bas (sous le canvas)
+        if (this.y >= height - 40) {
+          this.y = 96;
+          this.vy = 0;
+        }
+      } else {
+        // Vue de dessus : mouvement normal
+        if (keyIsDown(UP_ARROW))    { this.y -= this.speed; this.isMoving = true; }
+        if (keyIsDown(DOWN_ARROW))  { this.y += this.speed; this.isMoving = true; }
+        
+        this.x = constrain(this.x, 60, width - 60);
+        this.y = constrain(this.y, 80, height - 80);
       }
-      
-      // Appliquer la gravité
-      this.vy += this.gravity;
-      this.y += this.vy;
-      
-      // Limiter la vitesse de chute
-      this.vy = constrain(this.vy, -20, 20);
-      
-      // Contraintes pour la vue de face
-      this.x = constrain(this.x, 45, width - 45);
-      this.y = constrain(this.y, 60, height - 60);
-      
-      // Reset si on tombe vraiment trop bas (sous le canvas)
-      if (this.y >= height - 40) {
-        this.y = 96;
-        this.vy = 0;
-      }
-    } else {
-      // Vue de dessus : mouvement normal
-      if (keyIsDown(UP_ARROW))    { this.y -= this.speed; this.isMoving = true; }
-      if (keyIsDown(DOWN_ARROW))  { this.y += this.speed; this.isMoving = true; }
-      
-      this.x = constrain(this.x, 60, width - 60);
-      this.y = constrain(this.y, 80, height - 80);
     }
 
     if (this.isMoving) this.walkingFrame += 0.2;

@@ -164,7 +164,7 @@ function porte(x, y, w, h, idDest, sX, sY, options = {}, createEditable = false)
 }
 
 function plateforme(x, y, w, h, createEditable = false) {
-  fill(100, 80, 60);
+  fill(222, 184, 135);
   noStroke();
   rectMode(CORNER);
   rect(x, y, w, h);
@@ -271,19 +271,7 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
   // Mettre à jour l'état global de popup
   window.puzzlePopupActive = puzzle.popupActive;
   
-  // ===== MESSAGE D'INCITATION =====
-  if (!puzzle.resolu && !puzzle.popupActive && dist(user.x, user.y, steleX, steleY) < 100) {
-    push();
-    fill(255, 255, 255, 200);
-    rectMode(CENTER);
-    rect(steleX, steleY - 100, 200, 30, 5);
-    fill(0);
-    textAlign(CENTER, CENTER);
-    textSize(14);
-    text("Appuyez sur E pour activer la stèle", steleX, steleY - 100);
-    pop();
-  }
-  
+    
   // ===== POPUP DU PUZZLE =====
   if (puzzle.popupActive) {
     push();
@@ -295,23 +283,23 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     // Popup de la stèle agrandie
     rectMode(CENTER);
     fill(194, 178, 128);
-    rect(width/2, height/2, 600, 450, 15);
+    rect(width/2, height/2, 800, 600, 20);
     
     // Bordure dorée
     stroke(200, 170, 100);
     strokeWeight(4);
     noFill();
-    rect(width/2, height/2, 580, 430, 12);
+    rect(width/2, height/2, 770, 570, 15);
     noStroke();
     
     // Titre
     fill(255, 255, 255);
     textAlign(CENTER, CENTER);
-    textSize(28);
+    textSize(48);
     text("Stèle Mystérieuse", width/2, height/2 - 180);
     
     // Zone des symboles
-    textSize(60);
+    textSize(80);
     for (let i = 0; i < 4; i++) {
       let symX = width/2 - 90 + (i * 60);
       let symY = height/2 - 60;
@@ -337,7 +325,7 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     }
     
     // Sélecteur de symboles
-    textSize(40);
+    textSize(55);
     for (let i = 0; i < 4; i++) {
       let selX = width/2 - 90 + (i * 60);
       let selY = height/2 + 80;
@@ -354,7 +342,7 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     
     // Instructions
     fill(255, 255, 255);
-    textSize(18);
+    textSize(24);
     text("← → : Choisir un symbole | ESPACE : Valider | ÉCHAP : Quitter", width/2, height/2 + 160);
     
     pop();
@@ -365,21 +353,21 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     push();
     rectMode(CENTER);
     
-    // Base de la stèle (grès)
+    // Base de la stèle (grès) - taille augmentée
     fill(194, 178, 128);
-    rect(steleX, steleY, 60, 80, 5);
+    rect(steleX, steleY, 100, 120, 8);
     
-    // Face de la stèle (sable clair)
+    // Face de la stèle (sable clair) - taille augmentée
     fill(238, 203, 173);
-    rect(steleX, steleY - 10, 50, 60, 3);
+    rect(steleX, steleY - 15, 85, 95, 5);
     
-    // Symboles sur la stèle (miniature)
+    // Symboles sur la stèle (taille augmentée)
     textAlign(CENTER, CENTER);
-    textSize(16);
+    textSize(32);
     
     for (let i = 0; i < 4; i++) {
-      let symX = steleX - 15 + (i * 10);
-      let symY = steleY - 10;
+      let symX = steleX - 30 + (i * 20);
+      let symY = steleY - 15;
       
       if (puzzle.resolu) {
         fill(50, 200, 50); // Vert si résolu
@@ -392,9 +380,9 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     
     // Indicateur d'interaction
     if (!puzzle.resolu && dist(user.x, user.y, steleX, steleY) < 100) {
-      fill(255, 255, 255, 150);
-      textSize(12);
-      text("E", steleX, steleY + 35);
+      fill(0);
+      textSize(48);
+      text("Clique sur E", steleX, steleY - 130);
     }
     
     pop();
@@ -421,10 +409,10 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
   if (!puzzle.resolu) {
     // Porte fermée (pierres apparentes)
     
-    // Rectangle de fond pour combler les trous
+    // Rectangle de fond pour combler les trous - taille augmentée
     fill(160, 140, 100);
     noStroke();
-    rect(nouvellePorteX, porteYActuelle, 50, porteH);
+    rect(nouvellePorteX, porteYActuelle, 80, porteH);
     
     // Pierres individuelles
     let pierreColors = [
@@ -436,20 +424,20 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     ];
     
     let pierreIndex = 0;
-    for (let y = 0; y < porteH; y += 25) {
-      for (let x = 0; x < 50; x += 25) {
+    for (let y = 0; y < porteH; y += 35) {
+      for (let x = 0; x < 80; x += 35) {
         // Alternance pour effet de maçonnerie
-        let offsetX = (y / 25) % 2 === 0 ? 0 : 12;
+        let offsetX = (y / 35) % 2 === 0 ? 0 : 17;
         let pierreX = nouvellePorteX + x + offsetX;
         let pierreY = porteYActuelle + y;
         
         // Ne pas dépasser les limites
-        if (pierreX + 25 <= nouvellePorteX + 50) {
-          // Pierre individuelle
+        if (pierreX + 35 <= nouvellePorteX + 80) {
+          // Pierre individuelle - taille augmentée
           fill(pierreColors[pierreIndex % pierreColors.length]);
           stroke(140, 120, 80);
-          strokeWeight(2);
-          rect(pierreX, pierreY, 25, 25, 3);
+          strokeWeight(3);
+          rect(pierreX, pierreY, 35, 35, 5);
           
                     
                     
@@ -460,17 +448,17 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     
     noStroke();
     
-    // Ombre portée
+    // Ombre portée - taille augmentée
     fill(0, 0, 0, 30);
-    rect(nouvellePorteX + 5, porteYActuelle + porteH, 40, 5);
+    rect(nouvellePorteX + 8, porteYActuelle + porteH, 64, 8);
     
   } else {
     // Porte ouverte (animation avec pierres)
     if (puzzle.animationPorte < porteH) {
-      // Rectangle de fond pour combler les trous pendant l'animation
+      // Rectangle de fond pour combler les trous pendant l'animation - taille augmentée
       fill(160, 140, 100);
       noStroke();
-      rect(nouvellePorteX, porteYActuelle, 50, porteH);
+      rect(nouvellePorteX, porteYActuelle, 80, porteH);
       
       // Pierres individuelles pendant l'animation
       let pierreColors = [
@@ -482,18 +470,18 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
       ];
       
       let pierreIndex = 0;
-      for (let y = 0; y < porteH; y += 25) {
-        for (let x = 0; x < 50; x += 25) {
-          let offsetX = (y / 25) % 2 === 0 ? 0 : 12;
+      for (let y = 0; y < porteH; y += 35) {
+        for (let x = 0; x < 80; x += 35) {
+          let offsetX = (y / 35) % 2 === 0 ? 0 : 17;
           let pierreX = nouvellePorteX + x + offsetX;
           let pierreY = porteYActuelle + y;
           
-          if (pierreX + 25 <= nouvellePorteX + 50 && pierreY + 25 >= porteYActuelle) {
-            // Pierre individuelle
+          if (pierreX + 35 <= nouvellePorteX + 80 && pierreY + 35 >= porteYActuelle) {
+            // Pierre individuelle - taille augmentée
             fill(pierreColors[pierreIndex % pierreColors.length]);
             stroke(140, 120, 80);
-            strokeWeight(2);
-            rect(pierreX, pierreY, 25, 25, 3);
+            strokeWeight(3);
+            rect(pierreX, pierreY, 35, 35, 5);
             
                         
             pierreIndex++;
@@ -503,10 +491,10 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
       
           }
     
-    // Ombre au sol quand la porte est ouverte
+    // Ombre au sol quand la porte est ouverte - taille augmentée
     if (puzzle.animationPorte >= porteH) {
       fill(0, 0, 0, 40);
-      ellipse(nouvellePorteX + 25, porteY + porteH + 5, 40, 8);
+      ellipse(nouvellePorteX + 40, porteY + porteH + 8, 64, 12);
     }
   }
   
@@ -663,23 +651,23 @@ function stelePuzzle(x, y, puzzleId = 'default', createEditable = false) {
     // Popup de la stèle agrandie
     rectMode(CENTER);
     fill(194, 178, 128);
-    rect(width/2, height/2, 600, 450, 15);
+    rect(width/2, height/2, 800, 600, 20);
     
     // Bordure dorée
     stroke(200, 170, 100);
     strokeWeight(4);
     noFill();
-    rect(width/2, height/2, 580, 430, 12);
+    rect(width/2, height/2, 770, 570, 15);
     noStroke();
     
     // Titre
     fill(255, 255, 255);
     textAlign(CENTER, CENTER);
-    textSize(28);
+    textSize(48);
     text("Stèle Mystérieuse", width/2, height/2 - 180);
     
     // Zone des symboles
-    textSize(60);
+    textSize(80);
     for (let i = 0; i < 4; i++) {
       let symX = width/2 - 90 + (i * 60);
       let symY = height/2 - 60;
@@ -705,7 +693,7 @@ function stelePuzzle(x, y, puzzleId = 'default', createEditable = false) {
     }
     
     // Sélecteur de symboles
-    textSize(40);
+    textSize(55);
     for (let i = 0; i < 4; i++) {
       let selX = width/2 - 90 + (i * 60);
       let selY = height/2 + 80;
@@ -722,7 +710,7 @@ function stelePuzzle(x, y, puzzleId = 'default', createEditable = false) {
     
     // Instructions
     fill(255, 255, 255);
-    textSize(18);
+    textSize(24);
     text("← → : Choisir un symbole | ESPACE : Valider | ÉCHAP : Quitter", width/2, height/2 + 160);
     
     pop();
@@ -761,7 +749,7 @@ function stelePuzzle(x, y, puzzleId = 'default', createEditable = false) {
     // Indicateur d'interaction
     if (!puzzle.resolu && dist(user.x, user.y, x, y) < 100) {
       fill(255, 255, 255, 150);
-      textSize(12);
+      textSize(48);
       text("E", x, y + 35);
     }
     

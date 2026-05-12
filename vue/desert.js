@@ -23,7 +23,7 @@ function setupDesertViews(views) {
       }
     });
     
-    porte(300, 760, 200, 50, "entree_temple", 120, 300, {
+    porte(300, 760, 200, 50, "entree_temple", 300, 700, {
       color: color(218, 165, 32),
       alpha: 220,
       onEnter: function(dest, x, y) {

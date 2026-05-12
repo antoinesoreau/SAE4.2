@@ -85,7 +85,7 @@ const BLOCK_TYPES = {
   murPuzzle: {
     name: 'murPuzzle',
     displayName: 'Mur Puzzle',
-    defaultSize: { w: 100, h: 200 }, // Taille réduite avec écart/2 entre stèle et porte
+    defaultSize: { w: 300, h: 600 }, // Nouvelles dimensions avec écart/2 entre stèle et porte
     drawFunction: 'murPuzzle',
     parameters: ['steleX', 'steleY', 'porteX', 'porteY', 'porteW', 'porteH', 'puzzleId'],
     color: [187, 155, 114],

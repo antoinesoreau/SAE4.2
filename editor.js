@@ -120,6 +120,22 @@ const BLOCK_TYPES = {
     defaultParams: {
       puzzleId: 'default'
     }
+  },
+  texte: {
+    name: 'texte',
+    displayName: 'Texte',
+    defaultSize: { w: 200, h: 30 },
+    drawFunction: 'texte',
+    parameters: ['str', 'x', 'y', 'fsize', 'orientation_en_degree', 'couleur'],
+    color: [255, 255, 255],
+    hitbox: 'rectangle',
+    coordSystem: 'corner', // Coin supérieur gauche
+    defaultParams: {
+      str: 'Texte',
+      fsize: 20,
+      orientation_en_degree: 0,
+      couleur: [255, 255, 255]
+    }
   }
 };
 
@@ -193,6 +209,32 @@ class EditableBlock {
         noStroke();
         rectMode(CORNER);
         rect(this.x, this.y, this.w, this.h);
+      }
+      pop();
+    } else if (this.type === 'texte') {
+      // Dessin spécial pour le texte
+      push();
+      if (window[config.drawFunction] && typeof window[config.drawFunction] === 'function') {
+        window[config.drawFunction](
+          this.params.str || 'Texte',
+          this.x,
+          this.y,
+          this.params.fsize || 20,
+          this.params.orientation_en_degree || 0,
+          this.params.couleur || [255, 255, 255]
+        );
+      } else {
+        // Dessin de secours si la fonction n'est pas disponible
+        const couleur = this.params.couleur || config.color;
+        if (Array.isArray(couleur)) {
+          fill(couleur[0], couleur[1], couleur[2]);
+        } else {
+          fill(couleur);
+        }
+        noStroke();
+        textAlign(LEFT, TOP);
+        textSize(this.params.fsize || 20);
+        text(this.params.str || 'Texte', this.x, this.y);
       }
       pop();
     } else if (this.type === 'stelePuzzle') {
@@ -427,6 +469,24 @@ class EditableBlock {
       } else {
         params.push('{}');
       }
+    } else if (this.type === 'texte') {
+      // Texte : utiliser les paramètres stockés
+      const couleur = this.params.couleur || [255, 255, 255];
+      let couleurStr;
+      if (Array.isArray(couleur)) {
+        couleurStr = `[${couleur.join(', ')}]`;
+      } else {
+        couleurStr = `"${couleur}"`;
+      }
+      
+      params = [
+        `"${this.params.str || 'Texte'}"`,
+        Math.round(this.x),
+        Math.round(this.y),
+        Math.round(this.params.fsize || 20),
+        Math.round(this.params.orientation_en_degree || 0),
+        couleurStr
+      ];
     } else {
       // Murs et plateformes : x,y sont le coin supérieur gauche
       params = [
@@ -465,6 +525,13 @@ class EditableBlock {
         { name: 'scale', value: this.params.scale || 1.0, type: 'number' },
         { name: 'lit', value: this.params.lit !== false, type: 'boolean' }
       );
+    } else if (this.type === 'texte') {
+      properties.push(
+        { name: 'str', value: this.params.str || 'Texte', type: 'string' },
+        { name: 'fsize', value: this.params.fsize || 20, type: 'number' },
+        { name: 'orientation_en_degree', value: this.params.orientation_en_degree || 0, type: 'number' },
+        { name: 'couleur', value: this.params.couleur || [255, 255, 255], type: 'color' }
+      );
     }
     
     return properties;
@@ -490,6 +557,33 @@ class EditableBlock {
         this.params.scale = parseFloat(value) || 1.0;
       } else if (name === 'lit') {
         this.params.lit = value === 'true' || value === true;
+      }
+    } else if (this.type === 'texte') {
+      if (name === 'str') {
+        this.params.str = value;
+      } else if (name === 'fsize') {
+        this.params.fsize = parseFloat(value) || 20;
+      } else if (name === 'orientation_en_degree') {
+        this.params.orientation_en_degree = parseFloat(value) || 0;
+      } else if (name === 'couleur') {
+        // Gérer différents formats de couleur
+        if (Array.isArray(value)) {
+          this.params.couleur = value;
+        } else if (typeof value === 'string') {
+          // Tenter de parser une chaîne de format [r, g, b]
+          try {
+            const parsed = JSON.parse(value);
+            if (Array.isArray(parsed)) {
+              this.params.couleur = parsed;
+            } else {
+              this.params.couleur = value;
+            }
+          } catch {
+            this.params.couleur = value;
+          }
+        } else {
+          this.params.couleur = [255, 255, 255];
+        }
       }
     }
   }
@@ -983,6 +1077,15 @@ function createEditableBlock(type, ...args) {
       // La porte coulissante utilise le coin supérieur gauche
       element = new EditableBlock(type, x, y, w, h, {
         puzzleId: puzzleId || 'default'
+      });
+    } else if (type === 'texte') {
+      const [str, x, y, fsize, orientation_en_degree, couleur] = args;
+      // Le texte utilise le coin supérieur gauche
+      element = new EditableBlock(type, x, y, config.defaultSize.w, config.defaultSize.h, {
+        str: str || 'Texte',
+        fsize: fsize || 20,
+        orientation_en_degree: orientation_en_degree || 0,
+        couleur: couleur || [255, 255, 255]
       });
     } else {
       // Pour mur et plateforme (positionnement avec coin supérieur gauche)

@@ -4,6 +4,7 @@ let views = {};
 
 function setup() {
   createCanvas(5760, 1200);
+  
   user = new Player(100, height / 2);
   
   // Initialiser l'éditeur si disponible

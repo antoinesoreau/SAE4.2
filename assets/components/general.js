@@ -987,3 +987,30 @@ function porteCoulissante(x, y, w, h, puzzleId = 'default', createEditable = fal
     createEditablePorteCoulissante(x, y, w, h, puzzleId);
   }
 }
+
+function texte(str, x, y, fsize, orientation_en_degree, couleur) {
+  push();
+  
+  // Appliquer la couleur si spécifiée
+  if (couleur !== undefined) {
+    if (Array.isArray(couleur)) {
+      fill(couleur[0], couleur[1], couleur[2]);
+    } else if (typeof couleur === 'string') {
+      fill(couleur);
+    }
+  }
+  
+  // Appliquer la taille de police
+  textSize(fsize);
+  
+  // Appliquer l'orientation si spécifiée
+  if (orientation_en_degree !== undefined && orientation_en_degree !== 0) {
+    translate(x, y);
+    rotate(radians(orientation_en_degree));
+    text(str, 0, 0);
+  } else {
+    text(str, x, y);
+  }
+  
+  pop();
+}

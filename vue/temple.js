@@ -35,11 +35,11 @@ function setupTempleViews(views) {
     plateforme(0, height - 300, width, 300);
     // plafond
     plateforme(300, 0, width - 300, 300);
-  };
+    texte("Appuie sur MAJ pour avancer plus vite", 834, 147, 50, 0, [0, 0, 0]);  };
 
 
   // Salle 2 du temple
-  views["temple_2"] = new View("Couloir secret", backgroundDesertTemple, "SIDE");
+  views["temple_2"] = new View("Sous sol du temple Salle 1", backgroundDesertTemple, "SIDE");
   views["temple_2"].displayContent = function() {
     // Sol
     plateforme(0, height - 300, width, 300);
@@ -52,7 +52,10 @@ function setupTempleViews(views) {
     torcheMurale(2026, 584, { scale: 3 });
     torcheMurale(1436, 584, { scale: 3 });
     torcheMurale(842, 584, { scale: 3 });
-    torcheMurale(240, 584, { scale: 3 });
+    torcheMurale(5053, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    torcheMurale(3853, 584, { scale: 3 });
+    torcheMurale(5677, 584, { scale: 3 });
     
     // Porte de retour vers entree_temple
     porte(180, 600, 350, 600, "entree_temple", width - 400, height - 300, porteTemple, {});

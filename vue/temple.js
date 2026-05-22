@@ -39,10 +39,19 @@ function setupTempleViews(views) {
 
 
   // Salle 2 du temple
-  views["temple_2"] = new View("Sous sol du temple Salle 1", backgroundDesertTemple, "SIDE");
+  views["temple_2"] = new View("Sous sol du temple Salle 2", backgroundDesertTemple, "SIDE");
   views["temple_2"].displayContent = function() {
     // Sol
-    plateforme(0, height - 300, width, 300);
+    plateforme(0, height - 300, 2000, 300);
+    plateforme(width - 2000, height - 300, 2000, 300);
+    // Etage -2
+    porte(2880, height - 100, 1760, 200, "temple_3", 2600, 0, {
+      color: color(10, 10, 10),
+      alpha: 10,
+      onEnter: function(dest, x, y) {
+        console.log("");
+      }
+    });    
     // plafond
     plateforme(0, 0, width, 300);
 
@@ -59,5 +68,98 @@ function setupTempleViews(views) {
     
     // Porte de retour vers entree_temple
     porte(180, 600, 350, 600, "entree_temple", width - 400, height - 300, porteTemple, {});
+  };
+
+
+  // Salle 3 du temple
+  views["temple_3"] = new View("Sous sol du temple Salle 3", backgroundSandstoneWall, "SIDE");
+  views["temple_3"].displayContent = function() {
+    // Plafond
+    plateforme(0, 0, 1950, 1200);
+    plateforme(width - 2000, 0, 2000, 300);   
+    // sol
+    plateforme(0, 900, 5000, 300);
+    lave(5000, 900, 600, 300);
+    plateforme(width - 200, 900, 200, 300);
+    // Mur
+    mur(1920, 0, 80, 900);
+    
+
+    // Torches décoratives sur les murs
+    // torcheMurale(2628, 584, { scale: 3 });
+    torcheMurale(3226, 584, { scale: 3 });
+    // torcheMurale(3853, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    // torcheMurale(5053, 584, { scale: 3 });
+    torcheMurale(5677, 584, { scale: 3 });
+    
+    // Portes
+    porte(5739, 605, 100, 600, "temple_4", 400, height - 300, {
+      color: color(10, 10, 10),
+      alpha: 0,
+      onEnter: function(dest, x, y) {
+        console.log("");
+      }
+    }); 
+
+  };
+
+  // Salle 4 du temple
+  views["temple_4"] = new View("Sous sol du temple Salle 4", backgroundSandstoneWall, "SIDE");
+  views["temple_4"].displayContent = function() {
+    // Plafond
+    plateforme(0, 0, width - 250, 300);
+  
+    // sol
+    plateforme(0, 900, width, 300);
+
+    
+
+    // Torches décoratives sur les murs
+    // torcheMurale(2628, 584, { scale: 3 });
+    torcheMurale(3226, 584, { scale: 3 });
+    // torcheMurale(3853, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    // torcheMurale(5053, 584, { scale: 3 });
+    // torcheMurale(5677, 584, { scale: 3 });
+    torcheMurale(1709, 584, { scale: 3 });
+     
+    // Retours
+    porte(0, 602, 350, 600, "temple_3", 5615, height - 400, {
+      color: color(10, 10, 10),
+      alpha: 0,
+      onEnter: function(dest, x, y) {
+        console.log("");
+      }
+    });
+
+    // Echelle pour monter
+    porte(5642, 448, 250, 900, "temple_5", 300, 704, porteEchelleCorde, {});
+
+
+  };
+
+  // Salle 5 du temple
+  views["temple_5"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
+  views["temple_5"].displayContent = function() {
+    // Plafond
+    plateforme(0, 0, width, 300);
+  
+    // sol
+    plateforme(0, 900, width, 300);
+    
+
+    // Torches décoratives sur les murs
+    // torcheMurale(2628, 584, { scale: 3 });
+    torcheMurale(3226, 584, { scale: 3 });
+    // torcheMurale(3853, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    // torcheMurale(5053, 584, { scale: 3 });
+    torcheMurale(5677, 584, { scale: 3 });
+     
+
+   // Echelle pour monter
+   porte(5642, 448, 250, 900, "temple_6", 300, 704, porteEchelleCorde, {});
+
   };
 }

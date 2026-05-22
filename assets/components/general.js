@@ -22,7 +22,7 @@ function parsePorteOptions(options) {
   return options || {};
 }
 
-function mur(x, y, w, h, createEditable = false) {
+function mur(x, y, w, h, createEditable = true) {
   fill(80, 70, 60);
   noStroke();
   rectMode(CORNER);
@@ -75,6 +75,22 @@ function pique(x, y, taille, createEditable = false) {
 
   // Collision mortelle
   if (dist(user.x, user.y, x + taille/2, y - taille/2) < 60) {
+    // Reset de la position (mort)
+    user.x = 96;
+    user.y = height / 2;
+  }
+}
+function lave(x, y, w, h, createEditable = false) {
+  fill(200, 50, 50);
+  rect(x, y, w, h);
+  
+  // Créer un élément éditable si demandé
+  if (createEditable && typeof createEditablePique === 'function') {
+    createEditablePique(x, y - h, h);
+  }
+
+  // Collision mortelle
+  if (dist(user.x, user.y, x + w/2, y + h/2) < 60) {
     // Reset de la position (mort)
     user.x = 96;
     user.y = height / 2;
@@ -1014,3 +1030,253 @@ function texte(str, x, y, fsize, orientation_en_degree, couleur) {
   
   pop();
 }
+
+
+// ==========================================
+// INPUT BUS — Couche d'abstraction des entrées
+// ==========================================
+// Usage minimal (clavier seul) :
+//   inputBus.register('keyboard');
+//
+// Avec webcam en plus :
+//   inputBus.register('keyboard');
+//   inputBus.register('webcam');   // nécessite ml5.js chargé avant
+//
+// Dans draw() du jeu, remplacer keyIsDown(LEFT_ARROW) par :
+//   inputBus.gauche
+//   inputBus.droite
+//   inputBus.haut   (saut en vue SIDE)
+//   inputBus.bas
+//   inputBus.action (touche E / geste "lève la main")
+// ==========================================
+
+// const inputBus = (() => {
+
+//   // ------------------------------------------
+//   // État public — ce que le jeu lit chaque frame
+//   // ------------------------------------------
+//   const state = {
+//     gauche:  false,
+//     droite:  false,
+//     haut:    false,
+//     bas:     false,
+//     action:  false,   // interaction (E, geste main levée, son fort…)
+//   };
+
+//   // ------------------------------------------
+//   // Sources actives
+//   // ------------------------------------------
+//   const sources = {};
+
+//   // ------------------------------------------
+//   // Fusion : une action est vraie si AU MOINS
+//   // une source l'active (OR logique)
+//   // ------------------------------------------
+//   function merge() {
+//     for (const k in state) state[k] = false;
+//     for (const name in sources) {
+//       const s = sources[name];
+//       if (!s.enabled) continue;
+//       for (const k in state) {
+//         if (s.state[k]) state[k] = true;
+//       }
+//     }
+//   }
+
+//   // ------------------------------------------
+//   // SOURCE : Clavier + Souris
+//   // ------------------------------------------
+//   function createKeyboardSource() {
+//     const s = {
+//       enabled: true,
+//       state: { gauche: false, droite: false, haut: false, bas: false, action: false },
+//     };
+
+//     // p5.js keyPressed / keyReleased sont appelés automatiquement.
+//     // On accroche aussi window pour être sûr.
+//     function updateKeys() {
+//       s.state.gauche  = !!(typeof keyIsDown === 'function' && (keyIsDown(LEFT_ARROW)  || keyIsDown(65))); // ← ou A
+//       s.state.droite  = !!(typeof keyIsDown === 'function' && (keyIsDown(RIGHT_ARROW) || keyIsDown(68))); // → ou D
+//       s.state.haut    = !!(typeof keyIsDown === 'function' && (keyIsDown(UP_ARROW)    || keyIsDown(87) || keyIsDown(32))); // ↑ W Espace
+//       s.state.bas     = !!(typeof keyIsDown === 'function' && (keyIsDown(DOWN_ARROW)  || keyIsDown(83))); // ↓ ou S
+//     }
+
+//     // action (E) : pulsé, pas maintenu — on utilise un flag custom
+//     let actionPulse = false;
+//     window.addEventListener('keydown', (e) => {
+//       if (e.key === 'e' || e.key === 'E') { actionPulse = true; }
+//     });
+//     // Reset de l'action après une frame (appelé dans tick())
+//     s.consumeAction = () => { s.state.action = actionPulse; actionPulse = false; };
+//     s.tick = () => { updateKeys(); s.consumeAction(); };
+
+//     return s;
+//   }
+
+//   // ------------------------------------------
+//   // SOURCE : Webcam + ml5 Handpose
+//   // Détecte si une main est levée au-dessus
+//   // de la ligne médiane de l'image.
+//   // Interprétation des gestes :
+//   //   main à gauche  → gauche
+//   //   main à droite  → droite
+//   //   main très haute (y < 30% hauteur) → haut / saut
+//   //   poing fermé (peu de doigts détectés) → action
+//   // ------------------------------------------
+//   function createWebcamSource(options = {}) {
+//     const opts = Object.assign({
+//       miroir: true,          // miroir horizontal (comme une webcam normale)
+//       seuilHauteur: 0.35,    // y/height < seuilHauteur → "main levée" = haut
+//       seuilGauche:  0.40,    // x/width  < seuilGauche  → main côté gauche
+//       seuilDroite:  0.60,    // x/width  > seuilDroite  → main côté droit
+//       seuilAction:  3,       // nb de doigts levés < seuilAction → poing = action
+//       debug: false,          // affiche un canvas de debug ml5
+//     }, options);
+
+//     const s = {
+//       enabled: false,   // activé seulement quand ml5 est prêt
+//       state: { gauche: false, droite: false, haut: false, bas: false, action: false },
+//       handposeReady: false,
+//       predictions: [],
+//     };
+
+//     // Création du flux vidéo
+//     const video = document.createElement('video');
+//     video.width  = 320;
+//     video.height = 240;
+//     video.autoplay = true;
+//     video.style.cssText = opts.debug
+//       ? 'position:fixed;bottom:8px;right:8px;width:160px;opacity:.7;border-radius:8px;z-index:9999'
+//       : 'position:absolute;left:-9999px;visibility:hidden';
+//     document.body.appendChild(video);
+
+//     navigator.mediaDevices.getUserMedia({ video: true })
+//       .then(stream => {
+//         video.srcObject = stream;
+//         video.onloadedmetadata = () => {
+//           // ml5 doit être chargé dans le sketch (CDN ou local)
+//           if (typeof ml5 === 'undefined') {
+//             console.warn('[InputBus] ml5.js non trouvé. Chargez-le avant inputBus.js.');
+//             return;
+//           }
+//           const handpose = ml5.handpose(video, () => {
+//             s.handposeReady = true;
+//             s.enabled = true;
+//             console.log('[InputBus] Webcam + Handpose prêt');
+//           });
+//           handpose.on('predict', results => { s.predictions = results; });
+//         };
+//       })
+//       .catch(err => console.warn('[InputBus] Webcam refusée :', err));
+
+//     s.tick = () => {
+//       if (!s.handposeReady || s.predictions.length === 0) {
+//         // Pas de main détectée → tout à false
+//         for (const k in s.state) s.state[k] = false;
+//         return;
+//       }
+
+//       // On prend la première main détectée
+//       const hand = s.predictions[0];
+//       // Centre du poignet (landmark 0)
+//       const wrist = hand.landmarks[0];
+//       let nx = wrist[0] / video.width;   // normalisé 0-1
+//       const ny = wrist[1] / video.height;
+
+//       // Correction miroir
+//       if (opts.miroir) nx = 1 - nx;
+
+//       s.state.gauche = nx < opts.seuilGauche;
+//       s.state.droite = nx > opts.seuilDroite;
+//       s.state.haut   = ny < opts.seuilHauteur;
+//       s.state.bas    = false; // rare en webcam, laisser au clavier
+
+//       // Détection du poing : compte les doigts étendus
+//       // (tip_y < pip_y signifie doigt tendu, en coords image)
+//       // Indices des tips : 4 (pouce), 8, 12, 16, 20
+//       const tips = [4, 8, 12, 16, 20];
+//       const pips = [3, 6, 10, 14, 18];
+//       let doigtsTendus = 0;
+//       tips.forEach((tip, i) => {
+//         const tipY = hand.landmarks[tip][1];
+//         const pipY = hand.landmarks[pips[i]][1];
+//         if (tipY < pipY) doigtsTendus++;
+//       });
+//       s.state.action = doigtsTendus < opts.seuilAction;
+//     };
+
+//     return s;
+//   }
+
+//   // ------------------------------------------
+//   // API publique
+//   // ------------------------------------------
+//   return {
+//     // Expose l'état (lecture seule en pratique)
+//     get gauche()  { return state.gauche;  },
+//     get droite()  { return state.droite;  },
+//     get haut()    { return state.haut;    },
+//     get bas()     { return state.bas;     },
+//     get action()  { return state.action;  },
+
+//     /**
+//      * Enregistre une source d'input.
+//      * @param {'keyboard'|'webcam'} type
+//      * @param {Object} options  Options spécifiques à la source (webcam uniquement)
+//      */
+//     register(type, options = {}) {
+//       if (type === 'keyboard') {
+//         sources['keyboard'] = createKeyboardSource();
+//         console.log('[InputBus] Source "keyboard" enregistrée');
+//       } else if (type === 'webcam') {
+//         sources['webcam'] = createWebcamSource(options);
+//         console.log('[InputBus] Source "webcam" enregistrée (en attente caméra…)');
+//       } else {
+//         console.warn('[InputBus] Source inconnue :', type);
+//       }
+//     },
+
+//     /**
+//      * Enregistre une source entièrement custom.
+//      * @param {string} name  Nom unique
+//      * @param {Function} tickFn  Appelée chaque frame, doit mettre à jour source.state
+//      * @example
+//      *   inputBus.registerCustom('manette', (s) => {
+//      *     const gp = navigator.getGamepads()[0];
+//      *     if (!gp) return;
+//      *     s.state.gauche = gp.axes[0] < -0.5;
+//      *     s.state.droite = gp.axes[0] >  0.5;
+//      *     s.state.haut   = gp.buttons[0].pressed;
+//      *     s.state.action = gp.buttons[2].pressed;
+//      *   });
+//      */
+//     registerCustom(name, tickFn) {
+//       const s = {
+//         enabled: true,
+//         state: { gauche: false, droite: false, haut: false, bas: false, action: false },
+//       };
+//       s.tick = () => tickFn(s);
+//       sources[name] = s;
+//       console.log(`[InputBus] Source custom "${name}" enregistrée`);
+//     },
+
+//     /**
+//      * Active ou désactive une source à la volée.
+//      * Utile pour désactiver le clavier pendant une démo webcam en classe.
+//      */
+//     setEnabled(name, enabled) {
+//       if (sources[name]) sources[name].enabled = enabled;
+//     },
+
+//     /**
+//      * À appeler UNE FOIS dans draw() avant toute lecture d'état.
+//      * Met à jour toutes les sources puis fusionne.
+//      */
+//     tick() {
+//       for (const name in sources) {
+//         if (sources[name].tick) sources[name].tick();
+//       }
+//       merge();
+//     },
+//   };
+// })();

@@ -24,13 +24,23 @@ function setupDesertViews(views) {
     });
     
     // Entree temple
-    porte(300, 760, 200, 50, "entree_temple", 300, 700, {
+    porte(300, 976, 200, 50, "entree_temple", 300, 700, {
       color: color(218, 165, 32),
       alpha: 220,
       onEnter: function(dest, x, y) {
         console.log("Message personnalisé");
       }
     });
+
+    // teleporte salle perso
+    porte(300, 660, 200, 50, "temple_3", 400, height - 300, {
+      color: color(218, 165, 32),
+      alpha: 220,
+      onEnter: function(dest, x, y) {
+        console.log("Message personnalisé");
+      }
+    });
+    
 
     //Porte entrée ville
     porte(1060, 740, 200, 50, "entree_ville", 120, 560, {

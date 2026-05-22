@@ -463,3 +463,47 @@ function backgroundDesertTemple(params = {}) {
   
   randomSeed(); // Réinitialiser la graine pour le reste du projet
 }
+
+
+// Fonction : Mur de temple du désert (Sable, Piliers romains et Ruines)
+function backgroundSandstoneWall(params = {}) {
+  let sandColor = color(214, 187, 158);
+  let stoneColor = color(222, 184, 135);
+  let shadowColor = color(194, 154, 108);
+  
+  // Fond principal (Mur de sable)
+  background(sandColor);
+  
+  // 1. Dessiner les pierres apparentes (Style Ruine)
+  randomSeed(42); // Graine fixe pour la consistance
+  noStroke();
+  for (let i = 0; i < 80; i++) {
+    let x = random(width);
+    let y = random(height);
+    let stoneW = random(40, 100);
+    let stoneH = random(20, 50);
+    
+    // Ombre de la pierre
+    fill(shadowColor);
+    rect(x + 2, y + 2, stoneW, stoneH, 3);
+    // Pierre
+    fill(stoneColor);
+    rect(x, y, stoneW, stoneH, 3);
+    
+    // Détails de fissures sur certaines pierres
+    if (random() > 0.7) {
+      stroke(shadowColor);
+      strokeWeight(1);
+      line(x + 5, y + 5, x + 20, y + 15);
+      noStroke();
+    }
+  }
+  
+  // 3. Effet de grain/sable final
+  for (let i = 0; i < 500; i++) {
+    fill(255, 255, 255, 30);
+    ellipse(random(width), random(height), 1, 1);
+  }
+  
+  randomSeed(); // Réinitialiser la graine pour le reste du projet
+}

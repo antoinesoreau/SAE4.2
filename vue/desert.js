@@ -33,7 +33,7 @@ function setupDesertViews(views) {
     });
 
     // teleporte salle perso
-    porte(300, 660, 200, 50, "temple_5", width - 400, height - 350, {
+    porte(300, 660, 200, 50, "temple_6", width - 400, height - 350, {
       color: color(218, 165, 32),
       alpha: 220,
       onEnter: function(dest, x, y) {
@@ -42,7 +42,7 @@ function setupDesertViews(views) {
     });
     
 
-    //Porte entrée ville = A ajouter chez antoine
+    //Porte entrée ville
     porte(1060, 740, 200, 50, "entree_ville", 120, 560, {
       color: color(218, 165, 32),
       alpha: 220,

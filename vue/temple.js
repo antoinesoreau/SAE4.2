@@ -54,7 +54,8 @@ function setupTempleViews(views) {
       }
     });    
     // plafond
-    plateforme(0, 0, width, 300);
+    plateforme(0, 0, 2000, 300);
+    plateforme(width - 2000, 0, 2000, 300);
 
     // Torches décoratives sur les murs
     torcheMurale(3226, 584, { scale: 3 });
@@ -164,7 +165,8 @@ function setupTempleViews(views) {
   views["temple_5"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
   views["temple_5"].displayContent = function() {
     // Plafond
-    plateforme(0, 0, width, 300);
+    plateforme(987, 0, 5760, 300);
+    plateforme(-5049, 0, 5760, 300);
   
     // sol
     plateforme(0, height - 300, width - 250, 300);
@@ -182,17 +184,18 @@ function setupTempleViews(views) {
    // Echelle de retours
    porte(5639, 1351, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
   //  Echelle pour monter
-  porte(848, 451, 250, 900, "temple_6", width - 300, height - 350, porteEchelleCorde, {});
+  porte(848, 451, 250, 900, "temple_6", 1126, 758, porteEchelleCorde, {});
 
   };
   // Salle 6 du temple
-  views["temple_6"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
+  views["temple_6"] = new View("Sous sol du temple Salle 6", backgroundDesertTemple, "SIDE");
   views["temple_6"].displayContent = function() {
     // Plafond
-    plateforme(0, height - 300, width, 300);
+    plateforme(0, 0, width - 250, 300);
   
     // sol
-    plateforme(0, 0, width - 250, 300);
+    plateforme(987, height - 300, 5760, 300);
+    plateforme(-5049, height - 300, 5760, 300);
     
 
     // Torches décoratives sur les murs
@@ -200,14 +203,66 @@ function setupTempleViews(views) {
     torcheMurale(4438, 584, { scale: 3 });
     torcheMurale(1438, 590, { scale: 3 });
 
-    // Statue simple avec pose par défaut
-    // statuePosture(154, 700, 80, 200, 'position_T', 'statue1');
-    statuePosture(2032, 300, 300, 600, 'position_T', 'statue1');
+    // Echelle pour monter
+    porte(5639, 450, 250, 900, "temple_7", width - 300, height - 350, porteEchelleCorde, {});
+    //  Echelle pour descendre
+    porte(848, 1350, 250, 900, "temple_7", 1126, 758, porteEchelleCorde, {});
+    // Porte vers salle bonus
+    porte(125, 602, 350, 600, "temple_bonus", 5350, 713, porteTemple, {});
 
-    // Echelle de retours
-    porte(5639, height - 350, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
-    //  Echelle pour monter
-    porte(848, 451, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
+  };
+
+  // Salle bonus
+  views["temple_bonus"] = new View("Salle vide", backgroundDesertTemple, "SIDE");
+  views["temple_bonus"].displayContent = function() {
+    // Plafond
+    plateforme(0, 0, width, 300);
+  
+    // sol
+    plateforme(0, height - 300, 1950, 1200);
+    plateforme(width - 2000, height - 300, 2000, 300);  
+    
+
+    // Torches décoratives sur les murs
+    torcheMurale(3226, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    torcheMurale(1438, 590, { scale: 3 });
+
+    // trou dans le sol
+    porte(2880, height - 100, 1760, 200, "temple_2", 2600, 0, {
+      color: color(10, 10, 10),
+      alpha: 10,
+      onEnter: function(dest, x, y) {
+        console.log("");
+      }
+    });  
+    // Porte retours
+    porte(5600, 602, 350, 600, "temple_6", 505, 776, porteTemple, {});
+
+  };
+
+  // Salle 7 du temple
+  views["temple_7"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
+  views["temple_7"].displayContent = function() {
+    // Plafond
+    plateforme(0, 0, width - 250, 300);
+  
+    // sol
+    plateforme(987, height - 300, 5760, 300);
+    plateforme(-5049, height - 300, 5760, 300);
+    
+
+    // Torches décoratives sur les murs
+    torcheMurale(3226, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    torcheMurale(1438, 590, { scale: 3 });
+
+    // Echelle pour monter
+    // porte(5639, 450, 250, 900, "temple_5", width - 300, height - 350, porteEchelleCorde, {});
+    // //  Echelle pour descendre
+    // porte(848, 1350, 250, 900, "temple_5", 1126, 758, porteEchelleCorde, {});
+    // Porte vers salle bonus
+    porte(125, 602, 350, 600, "temple_bonus", 5350, 713, porteTemple, {});
 
   };
 }

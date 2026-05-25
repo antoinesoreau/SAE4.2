@@ -1179,3 +1179,598 @@ function editorDisplayContent() {
   // En mode éditeur, on ne dessine que les éléments éditables
   // Les éléments originaux ne sont pas dessinés pour éviter la duplication
 }
+
+
+// ==========================================
+// EXTENSION ÉDITEUR — Grille + Chat
+// ==========================================
+// À charger APRÈS editor.js et grilleChat.js
+//
+// Ajoute deux types de blocs éditables :
+//   • grilleChat_grille  — la grille de prison
+//   • grilleChat_zone    — la zone de déplacement du chat (rectangle visible en édition)
+//
+// Le bloc "maître" est grilleChat_grille ; il stocke tous les paramètres communs
+// (interactionDist, spawnX/Y, chatScale, id).
+// Le bloc grilleChat_zone est lié à un id et permet de déplacer/redimensionner chatZone.
+//
+// Usage dans le sketch : appeler grilleChat() normalement avec createEditable = true
+//   grilleChat(500, 150, 50, 300,
+//              { x:600, y:50, w:400, h:350 },
+//              80, 800, 350, 1, 'p1', true);   ← dernier arg = createEditable
+// ==========================================
+
+// ─────────────────────────────────────────
+// 1. ENREGISTREMENT DES DEUX TYPES DE BLOCS
+// ─────────────────────────────────────────
+
+BLOCK_TYPES['grilleChat_grille'] = {
+  name: 'grilleChat_grille',
+  displayName: 'Grille Prison',
+  defaultSize: { w: 50, h: 300 },
+  drawFunction: 'grilleChat',
+  // Paramètres dans l'ordre de getCode()
+  parameters: ['grilleX', 'grilleY', 'grilleW', 'grilleH',
+               'chatZone', 'interactionDist', 'spawnX', 'spawnY', 'chatScale', 'id'],
+  color: [60, 60, 70],
+  hitbox: 'rectangle',
+  coordSystem: 'corner',
+  defaultParams: {
+    interactionDist: 80,
+    spawnX: 0,
+    spawnY: 0,
+    chatScale: 1,
+    id: 'default',
+    // chatZone est stocké séparément dans le bloc grilleChat_zone lié
+    chatZoneX: 0,
+    chatZoneY: 0,
+    chatZoneW: 300,
+    chatZoneH: 250
+  }
+};
+
+BLOCK_TYPES['grilleChat_zone'] = {
+  name: 'grilleChat_zone',
+  displayName: 'Zone Chat',
+  defaultSize: { w: 300, h: 250 },
+  drawFunction: null,          // pas de fonction autonome, lié à grilleChat_grille
+  parameters: [],
+  color: [255, 180, 50],
+  hitbox: 'rectangle',
+  coordSystem: 'corner',
+  defaultParams: {
+    linkedId: 'default'        // id du bloc grille associé
+  }
+};
+
+// ─────────────────────────────────────────
+// 2. RENDU DES DEUX TYPES DANS EditableBlock
+// ─────────────────────────────────────────
+// On patche drawElement() et contains() via spécialisation dans createEditableBlock.
+// Les deux classes héritent d'EditableBlock mais on surcharge draw() localement.
+
+// Classe étendue pour la grille (affichage + handles de redimensionnement)
+class EditableGrilleChat extends EditableBlock {
+  constructor(x, y, w, h, params) {
+    super('grilleChat_grille', x, y, w, h, params);
+  }
+
+  draw() {
+    // ── Grille (rectangle hachuré métal) ──
+    push();
+    rectMode(CORNER);
+    // Corps de la grille
+    fill(60, 60, 70, 160);
+    stroke(255, 255, 0, this.selected ? 255 : 80);
+    strokeWeight(this.selected ? 3 : 1);
+    rect(this.x, this.y, this.w, this.h);
+
+    // Barreaux verticaux indicatifs
+    const barCount = max(2, floor(this.w / 18));
+    stroke(100, 100, 115, 180);
+    strokeWeight(2);
+    for (let i = 1; i < barCount - 1; i++) {
+      const bx = this.x + map(i, 0, barCount - 1, 0, this.w);
+      line(bx, this.y, bx, this.y + this.h);
+    }
+    // Traverse centrale
+    line(this.x, this.y + this.h / 2, this.x + this.w, this.y + this.h / 2);
+
+    pop();
+
+    // ── Spawn du chat (croix orange) ──
+    const sx = this.params.spawnX;
+    const sy = this.params.spawnY;
+    push();
+    stroke(255, 120, 0);
+    strokeWeight(2);
+    noFill();
+    const cr = 10;
+    line(sx - cr, sy, sx + cr, sy);
+    line(sx, sy - cr, sx, sy + cr);
+    ellipse(sx, sy, cr * 2, cr * 2);
+    fill(255, 120, 0, 200);
+    noStroke();
+    textAlign(CENTER, BOTTOM);
+    textSize(11);
+    text('spawn', sx, sy - cr - 2);
+    pop();
+
+    // ── Label ──
+    push();
+    fill(255, 255, 0, this.selected ? 230 : 140);
+    noStroke();
+    textAlign(LEFT, BOTTOM);
+    textSize(11);
+    text(`[grille] id="${this.params.id}"  scale=${this.params.chatScale}  dist=${this.params.interactionDist}`,
+         this.x, this.y - 4);
+    pop();
+
+    // ── Handles si sélectionné ──
+    if (this.selected) {
+      this._drawHandles();
+    }
+  }
+
+  _drawHandles() {
+    const handles = this._getHandles();
+    push();
+    fill(255, 255, 0);
+    noStroke();
+    for (const h of handles) {
+      rect(h.x - 5, h.y - 5, 10, 10);
+    }
+    pop();
+  }
+
+  _getHandles() {
+    return [
+      { id: 'br', x: this.x + this.w, y: this.y + this.h },  // bas-droite
+      { id: 'r',  x: this.x + this.w, y: this.y + this.h / 2 }, // droite milieu
+      { id: 'b',  x: this.x + this.w / 2, y: this.y + this.h }  // bas milieu
+    ];
+  }
+
+  handleAt(px, py) {
+    for (const h of this._getHandles()) {
+      if (abs(px - h.x) < 8 && abs(py - h.y) < 8) return h.id;
+    }
+    return null;
+  }
+
+  contains(px, py) {
+    return px >= this.x && px <= this.x + this.w &&
+           py >= this.y && py <= this.y + this.h;
+  }
+
+  getEditableProperties() {
+    return [
+      { name: 'x',              value: Math.round(this.x),              type: 'number' },
+      { name: 'y',              value: Math.round(this.y),              type: 'number' },
+      { name: 'w',              value: Math.round(this.w),              type: 'number' },
+      { name: 'h',              value: Math.round(this.h),              type: 'number' },
+      { name: 'interactionDist',value: this.params.interactionDist,     type: 'number' },
+      { name: 'spawnX',         value: Math.round(this.params.spawnX),  type: 'number' },
+      { name: 'spawnY',         value: Math.round(this.params.spawnY),  type: 'number' },
+      { name: 'chatScale',      value: this.params.chatScale,           type: 'number' },
+      { name: 'id',             value: this.params.id,                  type: 'string' },
+    ];
+  }
+
+  updateProperty(name, value) {
+    const numProps = ['x','y','w','h','interactionDist','spawnX','spawnY','chatScale'];
+    if (numProps.includes(name)) {
+      const v = parseFloat(value) || 0;
+      if (name === 'x' || name === 'y' || name === 'w' || name === 'h') {
+        this[name] = v;
+      } else {
+        this.params[name] = v;
+      }
+    } else if (name === 'id') {
+      this.params.id = value;
+    }
+  }
+
+  getCode() {
+    const cz = `{ x: ${Math.round(this.params.chatZoneX)}, y: ${Math.round(this.params.chatZoneY)}, w: ${Math.round(this.params.chatZoneW)}, h: ${Math.round(this.params.chatZoneH)} }`;
+    return [
+      'grilleChat(',
+      `  ${Math.round(this.x)}, ${Math.round(this.y)}, ${Math.round(this.w)}, ${Math.round(this.h)},`,
+      `  ${cz},`,
+      `  ${this.params.interactionDist},`,
+      `  ${Math.round(this.params.spawnX)}, ${Math.round(this.params.spawnY)},`,
+      `  ${this.params.chatScale},`,
+      `  '${this.params.id}'`,
+      ');'
+    ].join('\n');
+  }
+}
+
+// Classe étendue pour la zone du chat
+class EditableZoneChat extends EditableBlock {
+  constructor(x, y, w, h, params) {
+    super('grilleChat_zone', x, y, w, h, params);
+  }
+
+  draw() {
+    push();
+    rectMode(CORNER);
+
+    // Fond très transparent teinté orange
+    fill(255, 160, 30, this.selected ? 35 : 18);
+    stroke(255, 160, 30, this.selected ? 220 : 130);
+    strokeWeight(this.selected ? 2 : 1);
+    // Tirets
+    drawingContext.setLineDash([8, 5]);
+    rect(this.x, this.y, this.w, this.h);
+    drawingContext.setLineDash([]);
+
+    // Icône patte en haut à gauche
+    fill(255, 160, 30, this.selected ? 200 : 120);
+    noStroke();
+    textAlign(LEFT, TOP);
+    textSize(18);
+    text('🐾', this.x + 4, this.y + 2);
+
+    // Label
+    textSize(11);
+    text(`zone chat  id="${this.params.linkedId}"  ${Math.round(this.w)}×${Math.round(this.h)}`,
+         this.x + 28, this.y + 5);
+
+    pop();
+
+    // Handles de redimensionnement si sélectionné
+    if (this.selected) {
+      push();
+      fill(255, 160, 30);
+      noStroke();
+      const handles = this._getHandles();
+      for (const h of handles) rect(h.x - 5, h.y - 5, 10, 10);
+      // Surbrillance bord
+      stroke(255, 255, 0);
+      strokeWeight(2);
+      noFill();
+      drawingContext.setLineDash([6, 4]);
+      rect(this.x, this.y, this.w, this.h);
+      drawingContext.setLineDash([]);
+      pop();
+    }
+  }
+
+  _getHandles() {
+    return [
+      { id: 'tl', x: this.x,            y: this.y            },
+      { id: 'tr', x: this.x + this.w,   y: this.y            },
+      { id: 'bl', x: this.x,            y: this.y + this.h   },
+      { id: 'br', x: this.x + this.w,   y: this.y + this.h   },
+      { id: 'r',  x: this.x + this.w,   y: this.y + this.h/2 },
+      { id: 'b',  x: this.x + this.w/2, y: this.y + this.h   },
+      { id: 't',  x: this.x + this.w/2, y: this.y            },
+      { id: 'l',  x: this.x,            y: this.y + this.h/2 },
+    ];
+  }
+
+  handleAt(px, py) {
+    for (const h of this._getHandles()) {
+      if (abs(px - h.x) < 8 && abs(py - h.y) < 8) return h.id;
+    }
+    return null;
+  }
+
+  contains(px, py) {
+    return px >= this.x && px <= this.x + this.w &&
+           py >= this.y && py <= this.y + this.h;
+  }
+
+  getEditableProperties() {
+    return [
+      { name: 'x',        value: Math.round(this.x),        type: 'number' },
+      { name: 'y',        value: Math.round(this.y),        type: 'number' },
+      { name: 'w',        value: Math.round(this.w),        type: 'number' },
+      { name: 'h',        value: Math.round(this.h),        type: 'number' },
+      { name: 'linkedId', value: this.params.linkedId,      type: 'string' },
+    ];
+  }
+
+  updateProperty(name, value) {
+    if (['x','y','w','h'].includes(name)) {
+      this[name] = parseFloat(value) || 0;
+    } else if (name === 'linkedId') {
+      this.params.linkedId = value;
+    }
+  }
+
+  getCode() {
+    // La zone seule ne génère pas de code autonome :
+    // elle met à jour le bloc grille lié, puis c'est getCode() de la grille qui compte.
+    // On renvoie un commentaire utile.
+    return `// Zone chat '${this.params.linkedId}' : x=${Math.round(this.x)} y=${Math.round(this.y)} w=${Math.round(this.w)} h=${Math.round(this.h)}`;
+  }
+}
+
+// ─────────────────────────────────────────
+// 3. SYNCHRONISATION ZONE → GRILLE
+// Chaque frame, si une zone est modifiée,
+// on reporte ses coords dans le bloc grille lié.
+// ─────────────────────────────────────────
+function _syncGrilleZones() {
+  for (const zone of editableElements) {
+    if (!(zone instanceof EditableZoneChat)) continue;
+    // Trouver le bloc grille avec le même id
+    const grille = editableElements.find(
+      el => el instanceof EditableGrilleChat && el.params.id === zone.params.linkedId
+    );
+    if (!grille) continue;
+    grille.params.chatZoneX = zone.x;
+    grille.params.chatZoneY = zone.y;
+    grille.params.chatZoneW = zone.w;
+    grille.params.chatZoneH = zone.h;
+  }
+}
+
+// ─────────────────────────────────────────
+// 4. REDIMENSIONNEMENT PAR HANDLES
+// On étend la gestion souris de l'éditeur
+// ─────────────────────────────────────────
+let _gcResizing = null;   // { element, handle, startX, startY, origX, origY, origW, origH }
+
+function _gcHandleMousePressed(mx, my) {
+  if (!editorMode) return false;
+
+  // Chercher un handle sur l'élément sélectionné
+  if (!selectedElement) return false;
+
+  if (selectedElement instanceof EditableGrilleChat ||
+      selectedElement instanceof EditableZoneChat) {
+    const h = selectedElement.handleAt(mx, my);
+    if (h) {
+      _gcResizing = {
+        element: selectedElement,
+        handle: h,
+        startX: mx,
+        startY: my,
+        origX: selectedElement.x,
+        origY: selectedElement.y,
+        origW: selectedElement.w,
+        origH: selectedElement.h
+      };
+      return true; // consommé, pas de drag normal
+    }
+  }
+  return false;
+}
+
+function _gcHandleMouseDragged(mx, my) {
+  if (!_gcResizing) return false;
+
+  const R = _gcResizing;
+  const dx = mx - R.startX;
+  const dy = my - R.startY;
+  const el = R.element;
+  const snap = showGrid ? gridSize : 1;
+
+  // Calculer nouvelles valeurs selon le handle tiré
+  let nx = R.origX, ny = R.origY, nw = R.origW, nh = R.origH;
+
+  if (R.handle.includes('r')) nw = max(20, R.origW + dx);
+  if (R.handle.includes('b')) nh = max(20, R.origH + dy);
+  if (R.handle.includes('l')) { nx = R.origX + dx; nw = max(20, R.origW - dx); }
+  if (R.handle.includes('t')) { ny = R.origY + dy; nh = max(20, R.origH - dy); }
+
+  // Snap grille
+  el.x = Math.round(nx / snap) * snap;
+  el.y = Math.round(ny / snap) * snap;
+  el.w = Math.round(nw / snap) * snap;
+  el.h = Math.round(nh / snap) * snap;
+
+  return true;
+}
+
+function _gcHandleMouseReleased() {
+  _gcResizing = null;
+}
+
+// ─────────────────────────────────────────
+// 5. PATCH DES HANDLERS SOURIS DE L'ÉDITEUR
+// On enveloppe les fonctions existantes pour
+// injecter la logique handles sans les casser.
+// ─────────────────────────────────────────
+(function patchEditorMouse() {
+  const origPressed  = handleEditorMousePressed;
+  const origDragged  = handleEditorMouseDragged;
+  const origReleased = handleEditorMouseReleased;
+
+  handleEditorMousePressed = function() {
+    // Essayer d'abord le handle GrilleChat
+    if (_gcHandleMousePressed(mouseX, mouseY)) return;
+    origPressed.apply(this, arguments);
+  };
+
+  handleEditorMouseDragged = function() {
+    if (_gcHandleMouseDragged(mouseX, mouseY)) return;
+    origDragged.apply(this, arguments);
+  };
+
+  handleEditorMouseReleased = function() {
+    _gcHandleMouseReleased();
+    origReleased.apply(this, arguments);
+  };
+})();
+
+// ─────────────────────────────────────────
+// 6. PATCH DE editorDraw POUR LA SYNCHRO
+// ─────────────────────────────────────────
+(function patchEditorDraw() {
+  const origDraw = editorDraw;
+  editorDraw = function() {
+    _syncGrilleZones();   // synchro zone → grille avant le rendu
+    origDraw.apply(this, arguments);
+  };
+})();
+
+// ─────────────────────────────────────────
+// 7. PATCH DE exportViewCode POUR GRILLE
+// Quand on exporte, la zone n'émet qu'un
+// commentaire, la grille émet l'appel complet.
+// ─────────────────────────────────────────
+(function patchExportViewCode() {
+  const origExport = exportViewCode;
+  exportViewCode = function() {
+    // Générer séparément les blocs grilleChat
+    const grilleBlocs = editableElements.filter(el => el instanceof EditableGrilleChat);
+    const zoneBlocs   = editableElements.filter(el => el instanceof EditableZoneChat);
+    const autres      = editableElements.filter(
+      el => !(el instanceof EditableGrilleChat) && !(el instanceof EditableZoneChat)
+    );
+
+    if (grilleBlocs.length === 0) {
+      origExport.apply(this, arguments);
+      return;
+    }
+
+    let code = `views["${currentView}"].displayContent = function() {\n`;
+
+    // Autres blocs classiques
+    autres.forEach(el => { code += `  ${el.getCode()}\n`; });
+
+    // Blocs grilleChat (avec zone à jour)
+    grilleBlocs.forEach(grille => {
+      code += '\n  ' + grille.getCode().split('\n').join('\n  ') + '\n';
+    });
+
+    code += `};`;
+
+    navigator.clipboard.writeText(code).then(() => {
+      showNotification("Code complet exporté (avec grilleChat)");
+    });
+  };
+})();
+
+// ─────────────────────────────────────────
+// 8. PATCH DE createEditableBlock
+// Pour que les deux nouveaux types soient
+// instanciés avec les bonnes sous-classes.
+// ─────────────────────────────────────────
+(function patchCreateEditableBlock() {
+  const orig = createEditableBlock;
+  window.createEditableBlock = function(type, ...args) {
+    if (type === 'grilleChat_grille') {
+      const [grilleX, grilleY, grilleW, grilleH,
+             chatZone, interactionDist, spawnX, spawnY, chatScale, id] = args;
+
+      const el = new EditableGrilleChat(grilleX, grilleY, grilleW, grilleH, {
+        interactionDist: interactionDist ?? 80,
+        spawnX:  spawnX  ?? grilleX + 150,
+        spawnY:  spawnY  ?? grilleY,
+        chatScale: chatScale ?? 1,
+        id: id ?? 'default',
+        chatZoneX: chatZone?.x ?? grilleX + 100,
+        chatZoneY: chatZone?.y ?? grilleY,
+        chatZoneW: chatZone?.w ?? 300,
+        chatZoneH: chatZone?.h ?? 250,
+      });
+      editableElements.push(el);
+
+      // Créer automatiquement le bloc zone lié s'il n'existe pas encore
+      const zoneExiste = editableElements.some(
+        z => z instanceof EditableZoneChat && z.params.linkedId === (id ?? 'default')
+      );
+      if (!zoneExiste) {
+        const zone = new EditableZoneChat(
+          el.params.chatZoneX, el.params.chatZoneY,
+          el.params.chatZoneW, el.params.chatZoneH,
+          { linkedId: el.params.id }
+        );
+        editableElements.push(zone);
+      }
+
+      return el;
+    }
+
+    if (type === 'grilleChat_zone') {
+      // Création manuelle d'une zone (rare, normalement auto-créée)
+      const [x, y, w, h, linkedId] = args;
+      const el = new EditableZoneChat(x, y, w, h, { linkedId: linkedId ?? 'default' });
+      editableElements.push(el);
+      return el;
+    }
+
+    return orig.call(this, type, ...args);
+  };
+})();
+
+// ─────────────────────────────────────────
+// 9. HOOK createEditable DANS grilleChat()
+// Ajouter un dernier paramètre `createEditable`
+// à la fonction principale.
+// ─────────────────────────────────────────
+(function patchGrilleChat() {
+  const orig = grilleChat;
+  grilleChat = function(
+    grilleX, grilleY, grilleW, grilleH,
+    chatZone, interactionDist,
+    spawnX, spawnY,
+    chatScale = 1,
+    id = 'default',
+    createEditable = false
+  ) {
+    // Appel original
+    orig(grilleX, grilleY, grilleW, grilleH,
+         chatZone, interactionDist,
+         spawnX, spawnY, chatScale, id);
+
+    // Création éditable si demandé et que l'éditeur est actif
+    if (createEditable && typeof createEditableBlock === 'function') {
+      // Vérifier si le bloc existe déjà (évite les doublons à chaque frame)
+      const existe = editableElements.some(
+        el => el instanceof EditableGrilleChat && el.params.id === id
+      );
+      if (!existe) {
+        createEditableBlock('grilleChat_grille',
+          grilleX, grilleY, grilleW, grilleH,
+          chatZone, interactionDist,
+          spawnX, spawnY, chatScale, id
+        );
+      }
+    }
+  };
+})();
+
+// ─────────────────────────────────────────
+// 10. AFFICHAGE DE L'AIDE DANS L'ÉDITEUR
+// ─────────────────────────────────────────
+(function patchDrawEditorInterface() {
+  const orig = drawEditorInterface;
+  drawEditorInterface = function() {
+    orig.apply(this, arguments);
+    if (!editorMode) return;
+
+    // Légende spécifique grilleChat
+    const hasGC = editableElements.some(
+      el => el instanceof EditableGrilleChat || el instanceof EditableZoneChat
+    );
+    if (!hasGC) return;
+
+    push();
+    fill(0, 150);
+    noStroke();
+    rectMode(CORNER);
+    rect(10, 300, 320, 80);
+
+    fill(255, 160, 30);
+    textAlign(LEFT, TOP);
+    textSize(13);
+    noStroke();
+    text("GrilleChat", 18, 308);
+
+    fill(200);
+    textSize(11);
+    text("🔶 Zone orange = zone de déplacement du chat", 18, 326);
+    text("✚ Croix orange = point de spawn du chat",     18, 341);
+    text("Handles jaunes = redimensionner",             18, 356);
+    text("Exporter (V) = code grilleChat() complet",   18, 371);
+    pop();
+  };
+})();
+
+console.log("[editor_grilleChat] Extension chargée — grilleChat éditable activé");

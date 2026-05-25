@@ -102,6 +102,23 @@ function setupTempleViews(views) {
       }
     }); 
 
+    // Chat avec grille de prison
+    // grilleChat(
+    //   2500, 600, 60, 300,           // Position et taille de la grille
+    //   { x: 2600, y: 600, w: 600, h: 250 },  // Zone de déplacement du chat
+    //   300,                            // Distance d'interaction
+    //   2750, 700                      // Position initiale du chat
+    // );
+    grilleChat(
+  3759, 298, 60, 603,
+  { x: 3820, y: 651, w: 1156, h: 250 },
+  300,
+  2750, 700,
+  1,
+  'default'
+);
+
+
   };
 
   // Salle 4 du temple

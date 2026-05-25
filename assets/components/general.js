@@ -1280,3 +1280,496 @@ function texte(str, x, y, fsize, orientation_en_degree, couleur) {
 //     },
 //   };
 // })();
+
+
+// ==========================================
+// BLOC : Grille de prison + Chat noir avec clé
+// ==========================================
+//
+// Usage :
+//   grilleChat(
+//     grilleX, grilleY, grilleW, grilleH,   // Position et taille de la grille
+//     chatZone,                               // { x, y, w, h } zone de déplacement du chat
+//     interactionDist,                        // Distance (px) pour proposer E
+//     spawnX, spawnY                          // Position initiale du chat
+//   )
+//
+// Exemple :
+//   grilleChat(500, 200, 60, 300,
+//     { x: 600, y: 200, w: 300, h: 250 },
+//     80, 750, 300
+//   );
+//
+// Dépendances :
+//   - La variable globale `user` (Player)
+//   - La variable globale `currentView` + `views`
+//   - Le micro est initialisé automatiquement au premier appel
+// ==========================================
+
+// --- Initialisation micro (une seule fois, partagée par tous les blocs) ---
+if (!window._grilleChat_audio) {
+  window._grilleChat_audio = {
+    ready: false,
+    volume: 0,     // 0-1, mis à jour chaque frame
+    analyser: null,
+    dataArray: null
+  };
+
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then(stream => {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      window._grilleChat_audio.analyser = analyser;
+      window._grilleChat_audio.dataArray = buf;
+      window._grilleChat_audio.ready = true;
+    })
+    .catch(() => {
+      // Micro refusé ou indisponible : le chat se comporte normalement
+      window._grilleChat_audio.ready = false;
+    });
+}
+
+// --- Mise à jour du volume micro (appelée dans draw via le bloc) ---
+function _updateMicVolume() {
+  const a = window._grilleChat_audio;
+  if (!a.ready) return;
+  a.analyser.getByteFrequencyData(a.dataArray);
+  let sum = 0;
+  for (let i = 0; i < a.dataArray.length; i++) sum += a.dataArray[i];
+  // Normalise entre 0 et 1 (255 * N maximum théorique)
+  a.volume = sum / (a.dataArray.length * 255);
+}
+
+/**
+ * Bloc grille de prison + chat noir avec clé.
+ *
+ * @param {number}  grilleX        - Bord gauche de la grille
+ * @param {number}  grilleY        - Bord haut de la grille
+ * @param {number}  grilleW        - Largeur de la grille
+ * @param {number}  grilleH        - Hauteur de la grille
+ * @param {Object}  chatZone       - { x, y, w, h } rectangle de déplacement du chat
+ * @param {number}  interactionDist- Distance pour afficher "Appuyez sur E"
+ * @param {number}  spawnX         - X initial du chat
+ * @param {number}  spawnY         - Y initial du chat
+ * @param {string}  id             - Identifiant unique (si plusieurs blocs dans le même niveau)
+ */
+function grilleChat(
+  grilleX, grilleY, grilleW, grilleH,
+  chatZone,
+  interactionDist,
+  spawnX, spawnY,
+  id = 'default'
+) {
+  // ---- ÉTAT PERSISTANT ----
+  if (!window._grilleChatState) window._grilleChatState = {};
+  if (!window._grilleChatState[id]) {
+    window._grilleChatState[id] = {
+      // Grille
+      ouverte: false,
+      angleOuverture: 0,   // 0 = fermée, 1 = ouverte (progression)
+
+      // Chat
+      cx: spawnX,
+      cy: spawnY,
+      cvy: 0,              // vitesse verticale du chat
+      cGrounded: false,
+      cFace: -1,           // -1 = gauche, 1 = droite
+      cAnimFrame: 0,
+      cAlerte: 0,          // 0-1, monte quand le joueur fait du bruit
+
+      // Clé
+      cleRamassee: false,
+      cleProposee: false,
+
+      // Son
+      lastVol: 0,
+      attireTimer: 0,
+
+      // Résultat
+      resolu: false
+    };
+  }
+
+  const S = window._grilleChatState[id];
+  const G = window._grilleChat_audio;
+
+  // ---- MISE À JOUR MICRO ----
+  _updateMicVolume();
+  const micVol = G.volume || 0;
+
+  // Lissage de l'alerte sonore
+  const bruit = micVol > 0.08 ? micVol : 0; // seuil bruit ambiant
+  S.cAlerte = lerp(S.cAlerte, bruit * 1.4, 0.08);
+  S.cAlerte = constrain(S.cAlerte, 0, 1);
+
+  // ---- PHYSIQUE DU CHAT ----
+  if (!S.cleRamassee) {
+    // Gravité (même paramètres que le joueur)
+    const GRAVITY = 0.8;
+    const catSpeed = 2 + S.cAlerte * 4; // plus vite si alarmé
+
+    // Déplacement horizontal vers le joueur selon niveau d'alerte
+    if (S.cAlerte > 0.05) {
+      const dx = user.x - S.cx;
+      // Se déplace vers le joueur proportionnellement à l'alerte
+      const moveX = sign(dx) * catSpeed * S.cAlerte;
+      S.cFace = sign(dx) !== 0 ? sign(dx) : S.cFace;
+
+      // Rebond sur les bords de la zone
+      let nx = S.cx + moveX;
+      if (nx < chatZone.x) {
+        nx = chatZone.x;
+        S.cFace = 1;
+      }
+      if (nx > chatZone.x + chatZone.w) {
+        nx = chatZone.x + chatZone.w;
+        S.cFace = -1;
+      }
+      S.cx = nx;
+    } else {
+      // Déambulation aléatoire lente
+      if (frameCount % 90 === 0) {
+        S.cFace = random() > 0.5 ? 1 : -1;
+      }
+      let nx = S.cx + S.cFace * 0.8;
+      if (nx < chatZone.x) { nx = chatZone.x; S.cFace = 1; }
+      if (nx > chatZone.x + chatZone.w) { nx = chatZone.x + chatZone.w; S.cFace = -1; }
+      S.cx = nx;
+    }
+
+    // Gravité verticale
+    S.cGrounded = false;
+    S.cvy += GRAVITY;
+    S.cy += S.cvy;
+
+    // Sol de la zone (bas du rectangle)
+    const solY = chatZone.y + chatZone.h;
+    if (S.cy >= solY) {
+      S.cy = solY;
+      S.cvy = 0;
+      S.cGrounded = true;
+    }
+
+    // Contrainte verticale haute
+    if (S.cy < chatZone.y) {
+      S.cy = chatZone.y;
+      S.cvy = 0;
+    }
+
+    S.cAnimFrame += 0.15 + S.cAlerte * 0.3;
+  }
+
+  // ---- INTERACTION TOUCHE E ----
+  const distCat = dist(user.x, user.y, S.cx, S.cy);
+  S.cleProposee = !S.cleRamassee && distCat < interactionDist;
+
+  if (S.cleProposee && keyIsPressed && (key === 'e' || key === 'E')) {
+    S.cleRamassee = true;
+    S.ouverte = true;
+    keyIsPressed = false;
+  }
+
+  // ---- ANIMATION GRILLE ----
+  if (S.ouverte && S.angleOuverture < 1) {
+    S.angleOuverture += 0.018; // vitesse d'ouverture
+    S.angleOuverture = min(S.angleOuverture, 1);
+  }
+
+  // ---- COLLISION GRILLE ----
+  // La grille bloque le joueur ET le chat si elle est fermée (ou en cours d'ouverture)
+  const grilleFermee = S.angleOuverture < 0.92;
+
+  if (grilleFermee) {
+    // Joueur
+    _grilleCollision(user, grilleX, grilleY, grilleW, grilleH);
+    // Chat (approximation rectangle 30x30)
+    const chatProxy = { x: S.cx, y: S.cy };
+    const chatW = 30, chatH = 30;
+    if (
+      chatProxy.x + chatW/2 > grilleX &&
+      chatProxy.x - chatW/2 < grilleX + grilleW &&
+      chatProxy.y > grilleY &&
+      chatProxy.y - chatH < grilleY + grilleH
+    ) {
+      const overlapLeft  = (chatProxy.x + chatW/2) - grilleX;
+      const overlapRight = (grilleX + grilleW) - (chatProxy.x - chatW/2);
+      if (overlapLeft < overlapRight) {
+        S.cx = grilleX - chatW/2;
+        S.cFace = -1;
+      } else {
+        S.cx = grilleX + grilleW + chatW/2;
+        S.cFace = 1;
+      }
+    }
+  }
+
+  // ================================================================
+  // DESSIN
+  // ================================================================
+
+  // ---- GRILLE ----
+  _dessineGrille(grilleX, grilleY, grilleW, grilleH, S.angleOuverture);
+
+  // ---- INDICATEUR BRUIT (optionnel, petit arc autour du chat) ----
+  if (S.cAlerte > 0.05 && !S.cleRamassee) {
+    push();
+    noFill();
+    stroke(255, 80, 80, S.cAlerte * 200);
+    strokeWeight(2);
+    arc(S.cx, S.cy - 40, 50 + S.cAlerte * 30, 50 + S.cAlerte * 30, PI, TWO_PI);
+    pop();
+  }
+
+  // ---- CHAT NOIR ----
+  if (!S.cleRamassee) {
+    _dessineChatNoir(S.cx, S.cy, S.cFace, S.cAnimFrame, S.cAlerte);
+  } else {
+    // Le chat s'assoit là où il était quand la clé a été prise
+    _dessineChatNoir(S.cx, S.cy, S.cFace, 0, 0);
+    // Petits zzz si le chat est au repos après avoir donné la clé
+    push();
+    fill(200, 200, 255, 160);
+    noStroke();
+    textSize(14);
+    textAlign(LEFT, CENTER);
+    text('z', S.cx + 20, S.cy - 50 + sin(frameCount * 0.03) * 5);
+    text('z', S.cx + 28, S.cy - 66 + sin(frameCount * 0.03 + 1) * 5);
+    text('Z', S.cx + 37, S.cy - 84 + sin(frameCount * 0.03 + 2) * 5);
+    pop();
+  }
+
+  // ---- CLÉ (flotte au-dessus du chat tant qu'elle n'est pas prise) ----
+  if (!S.cleRamassee) {
+    const keyY = S.cy - 55 + sin(frameCount * 0.06) * 5;
+    _dessineCle(S.cx, keyY);
+  }
+
+  // ---- INVITE INTERACTION ----
+  if (S.cleProposee) {
+    push();
+    fill(255, 255, 200, 220);
+    stroke(180, 160, 0);
+    strokeWeight(1);
+    rectMode(CENTER);
+    rect(S.cx, S.cy - 90, 180, 28, 6);
+    fill(60, 50, 0);
+    noStroke();
+    textAlign(CENTER, CENTER);
+    textSize(14);
+    text("Appuyez sur E pour prendre la clé", S.cx, S.cy - 90);
+    pop();
+  }
+
+  // ---- MESSAGE BRUIT ----
+  if (!S.cleRamassee && !G.ready) {
+    push();
+    fill(255, 200, 100, 180);
+    textAlign(CENTER, CENTER);
+    textSize(12);
+    noStroke();
+    text("(micro non disponible — le chat ne réagit pas au son)", width / 2, 20);
+    pop();
+  }
+}
+
+// ================================================================
+// HELPERS INTERNES
+// ================================================================
+
+/** Collision rectangle plein (même logique que mur()) */
+function _grilleCollision(player, x, y, w, h) {
+  const pL = player.x - 45;
+  const pR = player.x + 45;
+  const pT = player.y - 60;
+  const pB = player.y + 60;
+
+  if (pR > x && pL < x + w && pB > y && pT < y + h) {
+    const oL = pR - x;
+    const oR = (x + w) - pL;
+    const oT = pB - y;
+    const oB = (y + h) - pT;
+    const m = min(oL, oR, oT, oB);
+    if      (m === oL) player.x = x - 45;
+    else if (m === oR) player.x = x + w + 45;
+    else if (m === oT) player.y = y - 60;
+    else               player.y = y + h + 60;
+  }
+}
+
+/**
+ * Dessine la grille de prison avec effet de rotation sur l'axe Y
+ * Progression 0 = fermée, 1 = ouverte (disparue derrière le mur)
+ */
+function _dessineGrille(x, y, w, h, progression) {
+  push();
+
+  // Perspective : on compresse horizontalement (simule rotation axe Y)
+  // La grille pivote sur son bord gauche (comme une porte)
+  const scaleX = cos(progression * HALF_PI); // 1 -> 0
+
+  // Ombre portée sous la grille
+  if (progression < 0.95) {
+    fill(0, 0, 0, 30 * (1 - progression));
+    noStroke();
+    rectMode(CORNER);
+    rect(x, y + h, w * scaleX, 6);
+  }
+
+  translate(x, y);
+  scale(scaleX, 1); // compression horizontale
+
+  const barCount = max(2, floor(w / 18));
+  const barW = 6;
+  const barColor = color(60, 60, 70);
+  const highlightColor = color(100, 100, 115);
+
+  // Cadre extérieur
+  fill(barColor);
+  noStroke();
+  rectMode(CORNER);
+  rect(0, 0, w, barW);           // haut
+  rect(0, h - barW, w, barW);    // bas
+  rect(0, 0, barW, h);           // gauche
+  rect(w - barW, 0, barW, h);    // droite
+
+  // Barreaux verticaux
+  for (let i = 1; i < barCount - 1; i++) {
+    const bx = map(i, 0, barCount - 1, 0, w - barW);
+    fill(barColor);
+    rect(bx, 0, barW, h);
+    // Reflet sur chaque barreau
+    fill(highlightColor);
+    rect(bx + 1, 0, 2, h);
+  }
+
+  // Traverse horizontale centrale
+  fill(barColor);
+  rect(0, h / 2 - barW / 2, w, barW);
+
+  pop();
+}
+
+/**
+ * Dessine le chat noir avec la clé dans la gueule
+ * face : -1 = gauche, 1 = droite
+ */
+function _dessineChatNoir(cx, cy, face, animFrame, alerte) {
+  push();
+  translate(cx, cy);
+  scale(face * 2, 2); // retournement horizontal selon direction + agrandissement
+
+  const tailSwing = sin(animFrame * 0.7) * 25;
+  const walkBounce = abs(sin(animFrame)) * 3;
+  const eyeAlert = alerte > 0.2; // pupilles dilatées si alarmé
+
+  // Corps
+  fill(20, 18, 20);
+  noStroke();
+  ellipse(0, -18 - walkBounce, 36, 28); // torse
+
+  // Pattes avant (animation marche)
+  stroke(20, 18, 20);
+  strokeWeight(5);
+  strokeCap(ROUND);
+  line(-8,  -8, -12 + sin(animFrame) * 5,  4);
+  line( 4,  -8,   8 - sin(animFrame) * 5,  4);
+  noStroke();
+
+  // Pattes arrière
+  stroke(20, 18, 20);
+  strokeWeight(5);
+  strokeCap(ROUND);
+  line(-10, -4, -14 - sin(animFrame) * 4, 6);
+  line(  6, -4,  10 + sin(animFrame) * 4, 6);
+  noStroke();
+
+  // Queue (courbe)
+  noFill();
+  stroke(20, 18, 20);
+  strokeWeight(5);
+  strokeCap(ROUND);
+  beginShape();
+  curveVertex(-14, -10);
+  curveVertex(-14, -10);
+  curveVertex(-26, 0);
+  curveVertex(-30 + tailSwing * 0.3, -12 + tailSwing);
+  curveVertex(-26 + tailSwing * 0.5, -22 + tailSwing * 0.7);
+  endShape();
+  noStroke();
+
+  // Tête
+  fill(20, 18, 20);
+  ellipse(5, -34 - walkBounce, 28, 26);
+
+  // Oreilles
+  triangle(-3, -44 - walkBounce, -10, -54 - walkBounce, 0, -46 - walkBounce);
+  triangle(14, -44 - walkBounce, 18, -54 - walkBounce,  8, -46 - walkBounce);
+
+  // Intérieur oreilles
+  fill(80, 40, 50);
+  triangle(-4, -44 - walkBounce, -8, -51 - walkBounce, 0, -45 - walkBounce);
+  triangle(14, -44 - walkBounce, 17, -51 - walkBounce, 9, -45 - walkBounce);
+
+  // Yeux
+  fill(eyeAlert ? color(220, 170, 0) : color(80, 200, 80));
+  ellipse(1,  -35 - walkBounce, 7, eyeAlert ? 8 : 6);
+  ellipse(12, -35 - walkBounce, 7, eyeAlert ? 8 : 6);
+  // Pupilles
+  fill(10);
+  ellipse(1,  -35 - walkBounce, eyeAlert ? 2 : 3, eyeAlert ? 7 : 5);
+  ellipse(12, -35 - walkBounce, eyeAlert ? 2 : 3, eyeAlert ? 7 : 5);
+
+  // Moustaches
+  stroke(200, 200, 200, 180);
+  strokeWeight(1);
+  line(18, -32 - walkBounce, 32, -30 - walkBounce);
+  line(18, -31 - walkBounce, 32, -33 - walkBounce);
+  line(-8, -32 - walkBounce, -20, -30 - walkBounce);
+  line(-8, -31 - walkBounce, -20, -33 - walkBounce);
+  noStroke();
+
+  // Nez
+  fill(160, 80, 100);
+  triangle(5, -30 - walkBounce, 3, -28 - walkBounce, 7, -28 - walkBounce);
+
+  pop();
+}
+
+/** Dessine une petite clé dorée */
+function _dessineCle(x, y) {
+  push();
+  translate(x + 8, y);
+  rotate(PI / 5);
+
+  stroke(210, 170, 50);
+  strokeWeight(3);
+  noFill();
+
+  // Anneau de la clé
+  ellipse(0, 0, 14, 14);
+
+  // Corps de la clé
+  strokeCap(ROUND);
+  line(7, 0, 22, 0);
+
+  // Dents
+  line(16, 0, 16, 5);
+  line(20, 0, 20, 4);
+
+  // Brillance
+  stroke(255, 230, 120, 160);
+  strokeWeight(1.5);
+  arc(0, 0, 10, 10, PI + 0.3, TWO_PI - 0.3);
+
+  pop();
+}
+
+/** Interpolation linéaire */
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+/** Signe d'un nombre */
+function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }

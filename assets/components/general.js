@@ -1960,30 +1960,47 @@ function _statueAngle(pose, ia, ib, ic) {
   return (Math.acos(cos) * 180) / Math.PI;
 }
 
-// ---- Vérifie si la pose actuelle correspond à la pose cible ----
-function _statueVerifiePose(poseName) {
+// ---- Calcule le taux de réussite global de la pose (entre 0 et 1) ----
+function _statueCalculScorePose(poseName) {
   const M = window._statuePosture_ml5;
-  if (!M.ready || !M.pose) return false;
+  if (!M.ready || !M.pose) return 0;
 
   const contraintes = M.posesDisponibles[poseName];
-  if (!contraintes) {
-    console.warn('[statuePosture] Pose inconnue :', poseName,
-      '— poses disponibles :', Object.keys(M.posesDisponibles).join(', '));
-    return false;
-  }
+  if (!contraintes) return 0;
+
+  let scoreTotal = 0;
+  let nbContraintesValides = 0;
 
   for (const c of contraintes) {
-    // Vérifier que les keypoints sont assez fiables (score > 0.3)
     const kp = M.pose.keypoints;
-    if (!kp[c.a] || !kp[c.b] || !kp[c.c]) return false;
-    if (kp[c.a].score < 0.3 || kp[c.b].score < 0.3 || kp[c.c].score < 0.3) return false;
+    if (!kp[c.a] || !kp[c.b] || !kp[c.c]) continue;
+    if (kp[c.a].score < 0.3 || kp[c.b].score < 0.3 || kp[c.c].score < 0.3) continue;
 
     const angle = _statueAngle(M.pose, c.a, c.b, c.c);
-    if (angle === null) return false;
-    if (angle < c.min || angle > c.max) return false;
+    if (angle === null) continue;
+
+    // Calcul de la proximité avec l'intervalle [min, max]
+    let scoreContrainte = 0;
+    
+    if (angle >= c.min && angle <= c.max) {
+      scoreContrainte = 1; // Parfait
+    } else {
+      // Calcule la distance par rapport à la borne la plus proche
+      const milieu = (c.min + c.max) / 2;
+      const ecartMax = 45; // Marge d'erreur max (en degrés) où l'on commence à détecter
+      
+      let distance = angle < c.min ? c.min - angle : angle - c.max;
+      
+      // Plus on est proche de l'intervalle, plus le score monte vers 1
+      scoreContrainte = max(0, 1 - (distance / ecartMax));
+    }
+
+    scoreTotal += scoreContrainte;
+    nbContraintesValides++;
   }
 
-  return true;
+  // Retourne la moyenne des scores de chaque membre (entre 0 et 1)
+  return nbContraintesValides > 0 ? (scoreTotal / nbContraintesValides) : 0;
 }
 
 // ---- Dessin de la statue en p5.js ----
@@ -2176,18 +2193,72 @@ function statuePosture(x, y, w, h, poseId = 'bras_croix', id = 'default') {
   const M = window._statuePosture_ml5;
 
   // ---- DÉTECTION DE POSE ----
+  let scoreActuel = 0; // Stocke le taux de réussite actuel (0 à 1)
+
   if (!S.resolu && M.ready && M.pose) {
-    const correct = _statueVerifiePose(poseId);
-    if (correct) {
+    scoreActuel = _statueCalculScorePose(poseId);
+
+    // On ne valide la pose que si le joueur est très proche du but (ex: score > 0.85)
+    if (scoreActuel > 0.85) {
       S.poseTimer++;
     } else {
-      S.poseTimer = max(0, S.poseTimer - 2); // décroît rapidement si on lâche la pose
+      S.poseTimer = max(0, S.poseTimer - 1); // Descend doucement si on s'éloigne
     }
+    
     S.poseOk = S.poseTimer >= S.poseRequise;
 
     if (S.poseOk && !S.resolu) {
       S.resolu = true;
     }
+  }
+
+  // ---- ANIMATION DE DISPARITION ----
+  if (S.resolu && S.alpha > 0) {
+    S.secoue = sin(frameCount * 0.8) * 4 * (S.alpha / 255);
+    S.alpha = max(0, S.alpha - 4);
+  } else {
+    S.secoue = 0;
+  }
+
+  // ---- BARRE DE PROGRESSION DE LA POSE ----
+  if (!S.resolu && M.ready) {
+    // MODIFICATION : La jauge montre le score actuel (0 à 1) plutôt que le timer !
+    const progressionJauge = scoreActuel; 
+    
+    const barW = w;
+    const barH = 8;
+    const barX = x;
+    const barY = y - 20;
+
+    push();
+    // Fond de la barre
+    fill(50, 50, 50, 180);
+    noStroke();
+    rectMode(CORNER);
+    rect(barX, barY, barW, barH, 4);
+
+    // Remplissage coloré en fonction du taux de réussite
+    const couleurBarre = lerpColor(color(220, 80, 80), color(80, 200, 80), progressionJauge);
+    fill(couleurBarre);
+    rect(barX, barY, barW * progressionJauge, barH, 4);
+
+    // Texte indicatif dynamique
+    fill(255);
+    textAlign(CENTER, BOTTOM);
+    textSize(11);
+    
+    if (progressionJauge === 0) {
+      text('À côté de la plaque !', x + w / 2, barY - 2);
+    } else if (progressionJauge < 0.5) {
+      text('Tu chauffes…', x + w / 2, barY - 2);
+    } else if (progressionJauge < 0.85) {
+      text('Presque ! Maintiens la pose !', x + w / 2, barY - 2);
+    } else {
+      // Si la pose est bonne, on affiche le compte à rebours avant la disparition
+      const pctValidation = constrain(S.poseTimer / S.poseRequise, 0, 1);
+      text('Analyse en cours... ' + Math.round(pctValidation * 100) + '%', x + w / 2, barY - 2);
+    }
+    pop();
   }
 
   // ---- ANIMATION DE DISPARITION ----

@@ -171,20 +171,43 @@ function setupTempleViews(views) {
     
 
     // Torches décoratives sur les murs
-    // torcheMurale(2628, 584, { scale: 3 });
     torcheMurale(3226, 584, { scale: 3 });
-    // torcheMurale(3853, 584, { scale: 3 });
     torcheMurale(4438, 584, { scale: 3 });
-    // torcheMurale(5053, 584, { scale: 3 });
-    torcheMurale(5677, 584, { scale: 3 });
+    torcheMurale(1438, 590, { scale: 3 });
 
-    statuePosture(500, 500, 100, 300, 1, 1)
-     
+    // Statue simple avec pose par défaut
+    // statuePosture(154, 700, 80, 200, 'position_T', 'statue1');
+    statuePosture(2032, 300, 300, 600, 'position_T', 'statue1');
 
    // Echelle de retours
    porte(5639, 1351, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
   //  Echelle pour monter
-  porte(848, 451, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
+  porte(848, 451, 250, 900, "temple_6", width - 300, height - 350, porteEchelleCorde, {});
+
+  };
+  // Salle 6 du temple
+  views["temple_6"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
+  views["temple_6"].displayContent = function() {
+    // Plafond
+    plateforme(0, height - 300, width, 300);
+  
+    // sol
+    plateforme(0, 0, width - 250, 300);
+    
+
+    // Torches décoratives sur les murs
+    torcheMurale(3226, 584, { scale: 3 });
+    torcheMurale(4438, 584, { scale: 3 });
+    torcheMurale(1438, 590, { scale: 3 });
+
+    // Statue simple avec pose par défaut
+    // statuePosture(154, 700, 80, 200, 'position_T', 'statue1');
+    statuePosture(2032, 300, 300, 600, 'position_T', 'statue1');
+
+    // Echelle de retours
+    porte(5639, height - 350, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
+    //  Echelle pour monter
+    porte(848, 451, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
 
   };
 }

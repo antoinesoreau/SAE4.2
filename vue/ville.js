@@ -1,416 +1,481 @@
 // ========================================== VARIABLES GLOBALES - VUE VILLE ==========================================
 let pnj = [];
+let pnjBiblio = [];
 let monFeu;
 let sonFeu;
+let applaudis;
+let sonApplaudis;
+let sonBiblio;          //  Son de réponse du Maître des lieux
+let voix;               // Instance de reconnaissance vocale
+let maitreParle = false;        //  true pendant que le son joue
+let afficherBulleMaitre = false; // true pour afficher la bulle de réponse
+let tempsBulleMaitre = 0;        // timestamp du déclenchement
+
+
 const VILLE_WIDTH = 5760;
 const VILLE_HEIGHT = 1200;
 
-// Couleurs du désert
 const desertColor = '#edc9af';
-const houseColor = '#d2b48c';
-const toitColor = '#a0522d';
+const desertRouteColor = '#e2bc8a';
 
-// Dimensions des PNJ
-const PNJ_WIDTH = 60;
-const PNJ_HEIGHT = 90;
+// Variables pour ton système d'interrupteur (Touche L)
+let courantRétabli = false; // Tout est éteint par défaut quand on arrive !
+const INTERRUPTEUR_X = 400;
+const INTERRUPTEUR_Y = 200;
+
+let affichageBulleLevier = false;
+let tpsBulleLevier = 0;
+let toucheLongeeEnfoncee = false;
+let voixAutorisee = false;
+
+voix = new Voix();
+voix.ajouterMotCle(["bonjour", "salam"], () => { /* jouer le son */ });
+
+window.addEventListener('pointerdown', () => { voixAutorisee = true; }, { once: true, capture: true });
+window.addEventListener('keydown', () => { voixAutorisee = true; }, { once: true, capture: true });
 
 // ========================================== CHARGEMENT DES RESSOURCES ==========================================
-
 function preload() {
-    sonFeu = loadSound('assets/sounds/sonFeu.mp3');  // Charger le son du feu
+    sonFeu = loadSound('assets/sounds/sonFeu.mp3');
+    sonApplaudis = loadSound('assets/sounds/sonApplaudis.wav');
+    // Son de la bibliothèque lorsqu'on se tient devant le Maître au bureau
+    sonBiblio = loadSound('assets/sounds/sonBiblio.mp3');
 }
 
-// ========================================== INITIALISATION DE LA VILLE ==========================================
-
-// Fonction d'initialisation du village et de ses PNJ
-
+// ========================================== INITIALISATION DE LA VILLE & SES SALLES ==========================================
 function setupVilleViews(views) {
 
-    // Créer la vue principale du village
+    // -------------------------------------------------------------------------
+    // SALLE 1 : LA VILLE GLOBALE
+    // -------------------------------------------------------------------------
     views["entree_ville"] = new View("La Ville", '#ffedbc', "TOP");
-
-    // Réinitialiser le tableau des PNJ 
     pnj = [];
 
-    // Créer le feu de camp au centre du village avec son associé
-    monFeu = new Feu(1500, 750, sonFeu);
+    // Initialisation du feu fixe au centre
+    monFeu = new Feu(2880, 620);
     if (sonFeu) {
-        sonFeu.loop();           // Démarrer la boucle audio du feu
-        sonFeu.setVolume(0);     // Volume initial à 0 
+        sonFeu.loop();
+        sonFeu.setVolume(0);
     }
 
-    //=========================================== POSITION ET PROPRIÉTÉS DES PNJ =======================================================================
-
+    // Coordonnées des PNJ de la ville
     let dataPNJ = [
-        { x: 700, y: 900, color: color(180, 2, 60), message: "Bienvenue dans le village !" },
-        { x: 1150, y: 975, color: color(20, 90, 20), message: "Salutations, voyageur !" },
-        { x: 3300, y: 870, color: color(170, 100, 150), message: "Le désert est redoutable..." },
-        { x: 5000, y: 930, color: color(200, 140, 80), message: "Voyageur, tu es au cœur du désert" },
+        { x: 1000, y: 620, color: color(180, 2, 60), message: "Bienvenue dans le village !" },
+        { x: 1420, y: 950, color: color(20, 90, 20), message: "Salutations, voyageur !" },
+        { x: 3400, y: 620, color: color(170, 100, 150), message: "Le désert est redoutable..." },
+
+        // LE PNJ DU DÉSERT (Placé juste devant l'entrée de la bibliothèque à la fin du chemin !)
+        { x: 5300, y: 1000, color: color(0, 120, 120), message: "La bibliothèque est plongée dans le noir..." },
     ];
 
     let dataPNJ2 = [
-        { x: 1400, y: 510, color: color(150, 20, 100) },           // Fond centre-gauche
-        { x: 2880, y: 410, color: color(100, 150, 200) },          // Fond centre
-        { x: 4000, y: 500, color: color(150, 20, 100) },           // Fond centre-droit
-        { x: 5400, y: 460, color: color(150, 20, 100) },            // Fond droit
-        { x: 2900, y: 600, color: color(150, 20, 100) },             //centre
+        { x: 1420, y: 350, color: color(150, 20, 100) },
+        { x: 2600, y: 650, color: color(100, 150, 200) },
+        { x: 3720, y: 350, color: color(150, 20, 100) },
     ];
 
-    // Création des PNJ à partir des données 
-    for (let d of dataPNJ) {
-        pnj.push(new PNJ(d.x, d.y, d.color, d.message));
-    }
+    for (let d of dataPNJ) pnj.push(new PNJ(d.x, d.y, d.color, d.message));
+    for (let d of dataPNJ2) pnj.push(new PNJ(d.x, d.y, d.color));
 
-    for (let d of dataPNJ2) {
-        pnj.push(new PNJ(d.x, d.y, d.color));
-    }
 
-    // ========================================== RENDU GRAPHIQUE DE LA VILLE ==========================================
+    // -------------------------------------------------------------------------
+    // INITIALISATION DES PNJ DE LA BIBLIOTHÈQUE GÉANTE
+    // -------------------------------------------------------------------------
+    pnjBiblio = [];
 
-    // Fonction appelée à chaque frame pour afficher la ville et gérer les interactions
+    // Le Maître des lieux (Au centre)
+    pnjBiblio.push(new PNJ(2880, 380, color(0, 80, 150)));
 
+    // Archivistes secondaires à l'intérieur
+    pnjBiblio.push(new PNJ(800, 700, color(80, 80, 80), "Cette allée contient l'histoire des nomades."));
+    pnjBiblio.push(new PNJ(1400, 350, color(100, 100, 50), "Ne faites pas de bruit, le Maître veille au grain..."));
+    pnjBiblio.push(new PNJ(4200, 400, color(10, 200, 110), "Chut ! C'est la section des grimoires..."));
+
+    //Initialisation de la reconnaissance vocale
+
+    voix = new Voix();
+
+    // Les mots déclencheurs → réponse du Maître des lieux
+    voix.ajouterMotCle(["bonjour", "salam"], () => {
+
+        // Vérifie qu'on est bien dans la bibliothèque et que le son ne joue pas déjà
+        if (currentView !== "bibliotheque") return;
+        if (maitreParle) return;
+
+        // Calcule la distance entre le joueur et le Maître (pnjBiblio[0] = Maître)
+        let maitre = pnjBiblio[0];
+        let d = dist(user.x, user.y, maitre.x, maitre.y);
+        if (d > 600) return; // Trop loin, le Maître ne répond pas
+
+        // Jouer le son
+        if (sonBiblio && !sonBiblio.isPlaying()) {
+            sonBiblio.play();
+            maitreParle = true;
+            afficherBulleMaitre = true;
+            tempsBulleMaitre = millis();
+
+            // Remettre maitreParle à false quand le son est terminé
+            sonBiblio.onended(() => {
+                maitreParle = false;
+            });
+        }
+    });
+
+    // Rendu de la Ville
     views["entree_ville"].displayContent = function () {
         push();
-        resetMatrix();      // Bloquer les positions des autres vues pour éviter décalage
-        rectMode(CORNER);   // Forcer le dessin à partir du coin supérieur gauche
-        ellipseMode(CENTER);
-        textAlign(LEFT, BASELINE);
+        rectMode(CORNER); ellipseMode(CENTER);
+        background(desertColor);
 
-        // ========= Ciel =================
-        background('#ffedbc');
+        // Chemins
+        noStroke(); fill(desertRouteColor);
+        rect(0, 500, VILLE_WIDTH, 250);
+        rect(1300, 0, 250, VILLE_HEIGHT);
+        rect(3600, 0, 250, VILLE_HEIGHT);
 
-        // ========== SOL DU DÉSERT ==========
+        // Barrières de rochers
+        drawRocherTop(1350, 60, 1.6); drawRocherTop(1425, 60, 1.5); drawRocherTop(1500, 60, 1.7);
+        drawRocherTop(1350, 1140, 1.6); drawRocherTop(1425, 1140, 1.5); drawRocherTop(1500, 1140, 1.7);
+        drawRocherTop(3650, 60, 1.6); drawRocherTop(3725, 60, 1.5); drawRocherTop(3800, 60, 1.7);
+        drawRocherTop(3650, 1140, 1.6); drawRocherTop(3725, 1140, 1.5); drawRocherTop(3800, 1140, 1.7);
 
-        noStroke();
-        fill(desertColor);
-        rect(0, 450, VILLE_WIDTH, 750);  // Rectangle couvrant toute la largeur
+        // Maisons
+        drawDesertMaisonTop(300, 40, 600, 450);
+        drawDesertMaisonTop(1600, 40, 500, 450);
+        drawDesertMaisonTop(2100, 760, 600, 430);
+        drawDesertMaisonTop(4200, 40, 600, 450);
+        drawDesertMaisonTop(4600, 760, 550, 430);
 
-        // ========== DUNES DU DÉSERT ==========
-
-        fill('#e2bc8a');
-        for (let i = 0; i < VILLE_WIDTH; i += 1500) {
-            arc(i + 600, 450, 1500, 225, PI, 0);  // Demi-cercles progressifs
-        }
-
-        // ========== MAISONS DU VILLAGE ==========
-
-        drawDesertMaison(300, 135, 600, 450, 30);    // Maison 1 (gauche)
-        drawDesertMaison(1800, 225, 600, 600);       // Maison 2
-        drawDesertMaison(3000, 150, 600, 450, 30);   // Maison 3
-        drawDesertMaison(4200, 180, 600, 600);       // Maison 4 (droite)
-
-        // ========== PNJ ==========
-        // Afficher tous les PNJ du village
-        for (let p of pnj) {
-            p.display();  // Chaque PNJ gère son propre affichage et ses interactions
-        }
-
-        // ========== PORTE DE RETOUR À L'ENTRÉE ==========
-        // Dessiner la porte visuellement
-        push();
-        fill(218, 165, 32, 220);
-        stroke(120, 80, 20);
-        rect(15, 615, 75, 300, 9);
-        pop();
-
-        // si le joueur touche la porte, le ramener à l'entrée
-        if (typeof user !== 'undefined' &&
-            user.x >= 15 && user.x <= 90 &&      // Vérifie X dans la zone de la porte
-            user.y >= 615 && user.y <= 915) {    // Vérifie Y dans la zone de la porte
-            currentView = "entree";              // Changer vers la vue d'entrée
-            user.x = 1785;                       // Repositionner le joueur à l'entrée
-            user.y = 1005;
-        }
-
-        // ========== FEU DE CAMP ==========
-        // Afficher le feu
+        for (let p of pnj) p.display();
         monFeu.display();
 
-        // ================Cactus =====================
-        drawCactus(2600, 700, 1.5);  // Cactus centre-gauche
-        drawCactus(4000, 900, 1);    // Cactus centre
-        drawCactus(5000, 700, 1.2); // Cactus centre-droit
+        drawCactusTop(1100, 200, 1.5);
+        drawCactusTop(2800, 1000, 1);
+        drawCactusTop(3900, 350, 1.2);
+        drawCactusTop(5100, 300, 1.3);
+        drawRocherTop(950, 850, 1.4);
+        drawRocherTop(3400, 300, 1.1);
 
+        porte(40, 625, 150, 230, "entree", 900, 740, { color: color(218, 165, 32), alpha: 220 });
 
-        texte("Appuie sur E pour interagir avec des villageois", 1866, 1010, 50, 0, [0, 0, 0]);
+        // Grand Panneau Indicateur
+        drawGrandPanneau(VILLE_WIDTH - 320, 450, "BIBLIOTHEQUE ->");
 
-        pop(); // Restaurer les paramètres (fin de la vue)
+        // Porte invisible vers la bibliothèque
+        porte(VILLE_WIDTH - 40, 625, 100, 250, "bibliotheque", 150, 625, { color: color(226, 188, 138), alpha: 0 });
+        let desertPNJ = pnj.find(pp => pp.alwaysShowMessage);
+        if (desertPNJ) {
+            // Affichage du message dans une bulle de dialogue
+            push();
+            rectMode(CENTER);
+            textAlign(CENTER, CENTER);
+            textSize(24);
+            let bx = desertPNJ.x;
+            let by = desertPNJ.y - 100;
+            let paddingX = 20;
+            let paddingY = 12;
+            let tw = textWidth(desertPNJ.message) + paddingX * 2;
+            let th = 24 + paddingY * 2;
+
+            // Bulle principale
+            fill(255, 250);
+            stroke(0, 120);
+            strokeWeight(2);
+            rect(bx, by, tw, th, 8);
+
+            // Petit triangle pointe vers le PNJ
+            noStroke();
+            fill(255, 250);
+            triangle(bx - 12, by + th / 2, bx + 12, by + th / 2, bx, desertPNJ.y - 20);
+
+            // Texte
+            fill(0);
+            noStroke();
+            text(desertPNJ.message, bx, by);
+            pop();
+        }
+        pop();
     };
-}
 
-// ========================================== FONCTION DE DESSIN DES MAISONS ==========================================
+    // -------------------------------------------------------------------------
+    // SALLE 2 : LA GRANDE BIBLIOTHÈQUE GÉANTE AVEC EFFETS DE SABLE (5760 x 1200)
+    // -------------------------------------------------------------------------
+    views["bibliotheque"] = new View("La Grande Bibliothèque", '#3e2723', "TOP");
 
-function drawDesertMaison(x, y, w, h, windowLift = 0) {
-    push();
-    rectMode(CORNER);
-
-    // ========== MUR PRINCIPAL ==========
-    fill(210, 180, 140);
-    rect(x, y, w, h, 5);  // Rectangle arrondi pour la maison
-
-    // ========== TOIT ==========
-    fill(160, 82, 45);
-    rect(x - 5, y - 10, w + 10, 20);  // Barre plate sur le haut (toit)
-
-    // ========== PORTE D'ENTRÉE ==========
-    fill(92, 64, 51);
-    let doorLarg = 165;
-    let doorH = 210;
-    rect(x + w / 2 - doorLarg / 2, y + h - doorH, doorLarg, doorH);
-
-    // ========== FENÊTRES ==========
-    // rebords des fenêtres
-    fill(139, 90, 43);
-
-    let windowSize = 120;                           // Taille des fenêtres
-    let windowOffsetY = y + h * 0.25 - windowLift;  // Hauteur 
-    let leftWindowX = x + w * 0.25 - windowSize / 2;   // Position fenêtre gauche 
-    let rightWindowX = x + w * 0.75 - windowSize / 2;  // Position fenêtre droite 
-
-    // Cadre gauche
-    rect(leftWindowX, windowOffsetY, windowSize, windowSize, 6);
-    // Cadre droite
-    rect(rightWindowX, windowOffsetY, windowSize, windowSize, 6);
-
-    // Vitres des fenêtres 
-    fill(255, 191, 0);
-    // Vitre gauche
-    rect(leftWindowX + 5, windowOffsetY + 5, windowSize - 10, windowSize - 10, 6);
-    // Vitre droite
-    rect(rightWindowX + 5, windowOffsetY + 5, windowSize - 10, windowSize - 10, 6);
-
-    pop();
-}
-
-// ========================================== FONCTION DE DESSIN DES CACTUS ==========================================
-
-function drawCactus(x, y, scale = 1) {
-    push();
-    rectMode(CENTER);
-    noStroke();
-
-    let cGreen = color(76, 120, 68);
-    let sGreen = color(50, 80, 45);
-
-    // Tronc
-    fill(cGreen);
-    rect(x, y - (75 * scale), 30 * scale, 150 * scale, 5);
-
-    // Bras Gauche
-    rect(x - (25 * scale), y - (90 * scale), 40 * scale, 15 * scale); // horizontal
-    rect(x - (45 * scale), y - (120 * scale), 20 * scale, 70 * scale, 4); // vertical
-
-    // Bras Droit
-    rect(x + (20 * scale), y - (60 * scale), 30 * scale, 15 * scale);
-    rect(x + (35 * scale), y - (85 * scale), 20 * scale, 60 * scale, 4);
-
-    // Quelques épines (petits carrés)
-    pop();
-}
-
-// ========================================== CLASSE PNJ ==========================================
-// Représente un Personnage Non-Joueur du village
-// La taille ajuste en fonction de la position Y (profondeur/perspective)
-
-class PNJ {
-    constructor(x, y, col, message = null) {
-        this.x = x;
-        this.y = y;
-        this.col = col;
-        this.message = message;
-    }
-
-    // ========== CALCUL DE L'ÉCHELLE EN FONCTION DE LA PROFONDEUR ==========
-    // Plus le PNJ est bas (Y grand), plus il est grand (perspective de profondeur)
-    getScale() {
-        return map(this.y, 300, VILLE_HEIGHT, 0.4, 1.8);
-    }
-
-    display() {
+    views["bibliotheque"].displayContent = function () {
         push();
-        rectMode(CENTER);
+        rectMode(CORNER); ellipseMode(CENTER);
 
-        // ========== CALCUL DE L'ÉCHELLE ET DES DIMENSIONS ==========
-        let scale = this.getScale();  // Récupérer l'échelle basée sur Y
-        let w = PNJ_WIDTH * scale;    // Largeur ajustée
-        let h = PNJ_HEIGHT * scale;   // Hauteur ajustée
+        // Sol intérieur en grès chaud temple/désert
+        background('#dfc09f');
 
-        // ========== CORPS DU PNJ ==========
-        fill(80, 50, 20);
-        rect(this.x - w / 4, this.y + h, w / 2 - 5, h / 2, 5);
-        rect(this.x + w / 4, this.y + h, w / 2 - 5, h / 2, 5);
+        // Murs physiques invisibles
+        mur(0, 0, VILLE_WIDTH, 80);
+        mur(0, 0, 80, VILLE_HEIGHT);
+        mur(VILLE_WIDTH - 80, 0, 80, VILLE_HEIGHT);
+        mur(0, VILLE_HEIGHT - 80, VILLE_WIDTH, 80);
 
-        fill(this.col);
-        rect(this.x, this.y + h / 2, w, h, 8);  // Corps carré arrondi avec dimension ajustée
+        // ================= AGENCEMENT DES ÉTAGÈRES =================
+        let couleursLivres = ['#cd3939', '#4682b4', '#8a4606', '#163fb2', '#9f04a7'];
 
+        // --- ZONE OUEST ---
+        drawEtagereFixe(200, 750, 400, 60, couleursLivres);
+        drawEtagereFixe(800, 200, 400, 60, couleursLivres);
+        drawEtagereFixe(800, 380, 400, 60, couleursLivres);
+        drawEtagereFixe(300, 300, 60, 300, couleursLivres);
+        drawEtagereFixe(600, 450, 60, 450, couleursLivres);
 
+        // --- ZONE CENTRALE (Le tapis et le bureau) ---
+        fill('#ea2525'); noStroke();
+        rect(2000, 550, 1760, 140);
+        fill('#ffb300'); rect(2000, 550, 1760, 10); rect(2000, 680, 1760, 10);
 
-        // ========== TÊTE DU PNJ ==========
-        fill('#8d5524');
-        ellipse(this.x, this.y - 50 * scale + h / 2, 40 * scale, 45 * scale);  // Tête proportionnelle
+        drawEtagereFixe(4000, 200, 60, 800, couleursLivres);
 
-        // ========== VISAGE SIMPLIFIÉ ==========
-        fill(255, 240, 200);
-        rect(this.x, this.y - 60 * scale + h / 2, 50 * scale, 12 * scale, 2);  // Visage proportionnel
+        // Bureau Royal
+        mur(2730, 460, 300, 80);
+        fill(62, 39, 35); rect(2730, 460, 300, 80, 6);
+        fill(250); rect(2800, 480, 50, 40);
 
+        drawLampeTorche(2700, 430, courantRétabli);
+        drawLampeTorche(3060, 430, courantRétabli);
 
-        // =============================== INTERACTION AVEC LE JOUEUR ==========================================
+        // Tables d'étude
+        fill(109, 76, 65);
+        rect(2300, 300, 200, 90, 4); mur(2300, 300, 200, 90);
+        rect(3260, 300, 200, 90, 4); mur(3260, 300, 200, 90);
+        rect(2300, 850, 200, 90, 4); mur(2300, 850, 200, 90);
+        rect(3260, 850, 200, 90, 4); mur(3260, 850, 200, 90);
 
-        // =============================== INTERACTION DANS LA CLASSE PNJ ==========================================
-        let d = dist(user.x, user.y, this.x, this.y);
-        let proximiter = 150;
+        // --- ZONE EST ---
+        drawEtagereFixe(4800, 200, 300, 60, couleursLivres);
+        drawEtagereFixe(4300, 900, 800, 60, couleursLivres);
+        drawEtagereFixe(4500, 400, 60, 350, couleursLivres);
+        drawEtagereFixe(5100, 400, 60, 350, couleursLivres);
 
-        if (this.message && d < proximiter) {
-            let bulleX = this.x + 30 * scale;
-            let bulleY = this.y - 70 * scale;
+        fill(88); rect(1500, 850, 80, 80, 2); mur(1500, 850, 80, 80);
 
-            if (!(keyIsPressed && (key === 'e' || key === 'E'))) {
-                //Ne rien faire
-            } else {
-                // Le message réel
-                drawBulle(bulleX, bulleY, this.message, 250);
-            }
+        // ================= TORCHES ALIGNÉES (Liées au levier) =================
+        for (let xTorche = 300; xTorche < VILLE_WIDTH; xTorche += 600) {
+            drawLampeTorche(xTorche, 110, courantRétabli);
+            drawLampeTorche(xTorche, VILLE_HEIGHT - 110, courantRétabli);
         }
-        pop();
-    }
-}
 
-// ========================================== CLASSE FEU ==========================================
-// Représente un feu de camp avec ses bûches, flammes et audio
-class Feu {
-    constructor(x, y, sound) {
-        this.x = x;
-        this.y = y;
-        this.sound = sound;
-    }
+        // Interrupteur mural géant
+        drawGrosInterrupteur(INTERRUPTEUR_X, INTERRUPTEUR_Y);
+        // Torche allumée près de l'interrupteur (toujours allumée pour guider)
+        drawLampeTorche(INTERRUPTEUR_X + 120, INTERRUPTEUR_Y, true);
 
-    display() {
+        // Afficher les PNJ internes
+        for (let p of pnjBiblio) {
+            p.display();
+        }
+
+        // Bulle permanente au-dessus du Maître
         push();
-        translate(this.x, this.y);  // Placer le repère au centre du feu
-
-        // ========== DESSINER LES BÛCHES ==========
-        fill(101, 67, 33);
-        rectMode(CENTER);
-
-
-        push();
-        rotate(PI / 4);              // Rotation de 45°
-        rect(0, 0, 45, 85);          // Première bûche
-        rotate(PI / 2);              // Rotation de 90° 
-        rect(0, 0, 45, 85);          // Deuxième bûche 
+        let maitreAff = pnjBiblio[0];
+        let bulleTexte = "Dire 'Salam' pour lui parler";
+        let bx = maitreAff.x;
+        let by = maitreAff.y - 80;
+        textSize(25); textStyle(BOLD);
+        let tw = textWidth(bulleTexte) + 28;
+        let th = 44;
+        rectMode(CENTER); textAlign(CENTER, CENTER);
+        fill(255, 245);
+        stroke(0, 100);
+        strokeWeight(1.5);
+        rect(bx, by, tw, th, 10);
+        noStroke();
+        fill(0, 180);
+        triangle(bx - 10, by + th / 2, bx + 10, by + th / 2, bx, maitreAff.y - 20);
+        fill(50);
+        noStroke();
+        text(bulleTexte, bx, by);
         pop();
 
-        // ========== GESTION DE L'AUDIO ==========
-        // Calculer la distance entre le joueur et le feu
-        let d = dist(user.x, user.y, this.x, this.y);
+        // Démarrer / arrêter la détection vocale — avec état pour éviter les appels répétés à chaque frame
+        let maitre = pnjBiblio[0];
+        let distanceMaitre = dist(user.x, user.y, maitre.x, maitre.y);
+        let joueurProcheMAitre = voixAutorisee && distanceMaitre <= 600;
+        if (joueurProcheMAitre && !voix.active) {
+            voix.demarrer();
+        } else if (!joueurProcheMAitre && voix.active) {
+            voix.arreter();
+        }
 
-        // Ajuster le volume du son en fonction de la proximité du joueur
-        if (this.sound) {
-            if (d < 300) {
-                // Joueur à proximité : augmenter progressivement le volume
-                let volume = map(d, 0, 300, 1, 0);
-                this.sound.setVolume(volume, 0.08);
-            } else {
-                // Joueur trop loin : couper le son progressivement
-                this.sound.setVolume(0, 0.08);
+        // Le son est déclenché uniquement par la reconnaissance vocale (mot "bonjour" / "salam")
+
+        // ================= EFFET SOMBRE INTERACTIF (Si OFF) =================
+        if (!courantRétabli) {
+            noStroke();
+            fill(15, 10, 10, 245);
+            rect(0, 0, VILLE_WIDTH, VILLE_HEIGHT);
+        }
+
+        // ================= CLAVIER ANTI-BUG EMBARQUÉ =================
+        if (keyIsPressed && (key === 'l' || key === 'L')) {
+            if (!toucheLongeeEnfoncee) {
+                let dInterrupteur = dist(user.x, user.y, INTERRUPTEUR_X, INTERRUPTEUR_Y);
+                if (dInterrupteur < 160) {
+                    courantRétabli = !courantRétabli;
+                    if (courantRétabli) {
+                        affichageBulleLevier = true;
+                        tpsBulleLevier = millis();
+                        if (typeof sonApplaudis !== 'undefined' && sonApplaudis) {
+                            try { sonApplaudis.setVolume(0.9); sonApplaudis.play(); } catch (e) { }
+                        }
+                    }
+                }
+                toucheLongeeEnfoncee = true;
+            }
+        } else {
+            toucheLongeeEnfoncee = false;
+        }
+
+        // ================= Interrupteur + Lampe torche =================
+        if (!courantRétabli) {
+            // assombrir légèrement la scène
+            noStroke();
+            fill(10, 8, 8, 200);
+            rect(0, 0, VILLE_WIDTH, VILLE_HEIGHT);
+
+            // Dessiner l'interrupteur géant et la torche allumée pour guider le joueur vers la solution
+            drawGrosInterrupteur(INTERRUPTEUR_X, INTERRUPTEUR_Y);
+            drawLampeTorche(INTERRUPTEUR_X + 120, INTERRUPTEUR_Y, true);
+
+        }
+
+        // Porte de retour
+        porte(90, 625, 40, 200, "entree_ville", 5500, 625, {
+            color: color(93, 64, 55),
+            alpha: 255
+        });
+
+        let DUREE_BULLE_MAITRE = 6000; // ms — adapter à la durée de ton mp3
+        if (afficherBulleMaitre) {
+            if (millis() - tempsBulleMaitre < DUREE_BULLE_MAITRE) {
+                let maitre = pnjBiblio[0];
+                } else {
+                afficherBulleMaitre = false;
             }
         }
 
-        // ========== DESSINER LES FLAMMES ==========
-
-        noStroke(); // Pas de contour pour les flammes
-
-        // Flamme ROUGE 
-        fill(255, 50, 0, 180);
-        let hRouge = 120;
-        triangle(-52, 0, 52, 0, 0, -hRouge);
-
-        // Flamme ORANGE 
-        fill(255, 150, 0, 200);
-        let hOrange = 80;
-        triangle(-35, 0, 35, 0, 0, -hOrange);
-
-        // Flamme JAUNE 
-        fill(255, 255, 100);
-        let hJaune = 45;
-        triangle(-18, 0, 18, 0, 0, -hJaune);
-
-        pop();
-    }
-}
-
-// ========================================== FONCTION DE DESSIN DES BULLES ======================================
-
-function drawBulle(x, y, texte, largeur = 380) {
-    push();
-    textSize(25); // Taille de texte pour les bulles
-    let paddingX = 20;
-    let paddingY = 20;
-    let txtWidth = largeur - (paddingX * 2);
-
-    // Calculer la hauteur nécessaire en fonction de la longueur du texte
-    let txtHeight = ceil(textWidth(texte) / txtWidth) * 30 + (paddingY * 2);
-    if (txtHeight < 80) txtHeight = 80; // Hauteur minimale
-
-    // Le petit triangle (la queue de la bulle)
-    fill(255);
-    stroke(0);
-    strokeWeight(2);
-    triangle(x, y, x + 10, y - 15, x + 25, y - 15);
-
-    // Le corps de la bulle (Rectangle arrondi)
-    rectMode(CORNER);
-    rect(x - 20, y - txtHeight - 15, largeur, txtHeight, 20);
-
-    // Le texte
-    noStroke();
-    fill(0);
-    textAlign(LEFT, TOP);
-    text(texte, x - 20 + paddingX, y - txtHeight + paddingY, txtWidth, txtHeight - (paddingY * 2));
-    pop();
-}
-
-// ========================================== FONCTION BIBLIOTHÈQUE ==========================================
-function biblioView(views) {
-
-    // Créer la vue de la bibliothèque
-    views["entree_bliblio"] = new View("La bibliothèque", '#ffedbc', "TOP");
-
-    // Définir le rendu graphique de la bibliothèque
-    views["entree_bliblio"].displayContent = function () {
-        push();
-        resetMatrix();
-        rectMode(CORNER);
-        textAlign(LEFT, BASELINE);
-
-        // ========== FOND DE LA BIBLIOTHÈQUE ==========
-        background('#ffedbc');
-
-        // ========== DESSINER LES ÉTAGÈRES ==========
-
-        fill('#d2b48c');  // Couleur beige clair pour les étagères
-        for (let i = 0; i < width; i += 200) {
-            rect(i, 100, 150, height - 200, 5);  // Étagères verticales
-        }
-
-        // ========== DESSINER LES LIVRES ==========
-
-        fill('#8b4513');  // Couleur marron pour les livres
-        for (let i = 0; i < width; i += 200) {
-            // Ajouter plusieurs livres par étagère
-            for (let j = 0; j < height - 200; j += 30) {
-                rect(i + 10, 110 + j, 130, 20, 2);  // Petits rectangles arrondie = livres
-            }
-        }
-
-        // ========== DESSINER LE SOL ==========
-
-        fill('#c0c0c0');
-        rect(0, height - 100, width, 100);
         pop();
     };
 }
 
+// ========================================== FONCTIONS DE RENDU GRAPHIQUE ==========================================
 
+function drawGrosInterrupteur(x, y) {
+    push();
+    rectMode(CENTER); textAlign(CENTER, CENTER);
 
+    fill(90); stroke(50); strokeWeight(3);
+    rect(x, y, 90, 90, 6);
 
+    noStroke();
+    if (!courantRétabli) {
+        fill(235, 40, 40); rect(x, y + 15, 45, 35, 4);
+        fill(255); textSize(18); textStyle(BOLD); text("OFF", x, y + 15);
+    } else {
+        fill(40, 210, 40); rect(x, y - 15, 45, 35, 4);
+        fill(255); textSize(18); textStyle(BOLD); text("ON", x, y - 15);
+    }
+
+    // Message épuré qui s'affiche sous l'interrupteur si on s'en approche
+    let d = dist(user.x, user.y, x, y);
+    if (d < 160 && !courantRétabli) {
+        fill(255); textStyle(BOLD); textSize(25);
+        text("L - ENCLENCHER LE LEVIER", x, y + 70);
+    }
+    pop();
+}
+
+function drawEtagereFixe(x, y, w, h, listeCouleurs) {
+    mur(x, y, w, h);
+    push(); rectMode(CORNER); noStroke();
+    fill(62, 39, 35); rect(x, y, w, h, 4);
+
+    if (w > h) {
+        let indexCouleur = 0;
+        for (let i = 8; i < w - 16; i += 16) {
+            fill(listeCouleurs[indexCouleur % listeCouleurs.length]);
+            rect(x + i, y + 5, 12, h - 10);
+            indexCouleur++;
+        }
+    } else {
+        let indexCouleur = 0;
+        for (let j = 8; j < h - 16; j += 14) {
+            fill(listeCouleurs[indexCouleur % listeCouleurs.length]);
+            rect(x + 5, y + j, w - 10, 12);
+            indexCouleur++;
+        }
+    }
+    pop();
+}
+
+function drawLampeTorche(x, y, allumée) {
+    push(); ellipseMode(CENTER); noStroke();
+    if (allumée) {
+        fill(255, 213, 79, 45); ellipse(x, y, 180, 180);
+        fill(255, 236, 179, 90); ellipse(x, y, 70, 70);
+    }
+    fill(55, 71, 79); ellipse(x, y, 20, 20);
+    if (allumée) {
+        fill(255, 143, 0); ellipse(x, y, 10, 10);
+    }
+    pop();
+}
+
+//Panneau bliblio 
+function drawGrandPanneau(x, y, texte) {
+    push(); rectMode(CENTER); textAlign(CENTER, CENTER);
+    fill(93, 64, 55); rect(x, y + 40, 24, 80);
+    fill(141, 110, 99); stroke(62, 39, 35); strokeWeight(4); rect(x, y, 240, 60, 5);
+    noStroke(); fill(255); textSize(26); textStyle(BOLD); text(texte, x, y);
+    pop();
+}
+
+function drawDesertMaisonTop(x, y, w, h) {
+    mur(x, y, w, h);
+    push(); rectMode(CORNER); noStroke();
+    fill(180, 140, 100); rect(x, y, w, h, 8);
+    fill(210, 180, 140); rect(x + 20, y + 20, w - 40, h - 40, 6);
+    fill(160, 82, 45); rect(x + w - 80, y + 40, 50, 50);
+    fill(139, 90, 43); rect(x + w / 2 - 50, y + h - 6, 100, 12, 4);
+    pop();
+}
+
+function drawCactusTop(x, y, scale = 1) {
+    push(); ellipseMode(CENTER); rectMode(CENTER); noStroke();
+    fill(50, 80, 45); ellipse(x, y, 50 * scale, 50 * scale);
+    fill(76, 120, 68); ellipse(x, y, 40 * scale, 40 * scale);
+    rect(x - 30 * scale, y, 25 * scale, 12 * scale, 2); ellipse(x - 40 * scale, y, 16 * scale, 16 * scale);
+    rect(x + 30 * scale, y + 3 * scale, 25 * scale, 12 * scale, 2); ellipse(x + 40 * scale, y + 3 * scale, 16 * scale, 16 * scale);
+    pop();
+}
+
+function drawRocherTop(x, y, scale = 1) {
+    mur(x - (35 * scale), y - (30 * scale), 70 * scale, 60 * scale);
+    push(); ellipseMode(CENTER); noStroke();
+    fill(120, 95, 75); ellipse(x + 3, y + 4, 75 * scale, 60 * scale);
+    fill(155, 120, 95); ellipse(x, y, 70 * scale, 55 * scale);
+    fill(175, 140, 115); ellipse(x - 6 * scale, y - 5 * scale, 45 * scale, 32 * scale);
+    pop();
+}
+
+function drawBulle(x, y, texte, largeur = 460) {
+    push();
+    textSize(36); textStyle(BOLD);
+    let paddingX = 32; let paddingY = 28; let txtWidth = largeur - (paddingX * 2);
+    let txtHeight = ceil(textWidth(texte) / txtWidth) * 48 + (paddingY * 2);
+    if (txtHeight < 100) txtHeight = 100;
+
+    fill(255); stroke(0); strokeWeight(3);
+    triangle(x, y, x + 18, y - 20, x + 36, y - 20);
+    rectMode(CORNER); rect(x - 24, y - txtHeight - 18, largeur, txtHeight, 16);
+
+    noStroke(); fill(0); textAlign(LEFT, TOP);
+    text(texte, x - 24 + paddingX, y - txtHeight + paddingY, txtWidth, txtHeight - (paddingY * 2));
+    pop();
+}

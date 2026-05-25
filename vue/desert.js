@@ -42,7 +42,7 @@ function setupDesertViews(views) {
     });
     
 
-    //Porte entrée ville
+    //Porte entrée ville = A ajouter chez antoine
     porte(1060, 740, 200, 50, "entree_ville", 120, 560, {
       color: color(218, 165, 32),
       alpha: 220,

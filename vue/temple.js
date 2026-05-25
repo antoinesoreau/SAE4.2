@@ -177,10 +177,14 @@ function setupTempleViews(views) {
     torcheMurale(4438, 584, { scale: 3 });
     // torcheMurale(5053, 584, { scale: 3 });
     torcheMurale(5677, 584, { scale: 3 });
+
+    statuePosture(500, 500, 100, 300, 1, 1)
      
 
-   // Echelle pour monter
+   // Echelle de retours
    porte(5639, 1351, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
+  //  Echelle pour monter
+  porte(848, 451, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
 
   };
 }

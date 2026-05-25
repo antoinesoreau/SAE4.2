@@ -1822,3 +1822,487 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 
 /** Signe d'un nombre */
 function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
+
+
+// ==========================================
+// BLOC : Statue de pose (bloque le passage)
+// ==========================================
+//
+// La statue bloque le joueur comme un mur.
+// Elle affiche une pose cible (bras, jambes).
+// ml5 PoseNet lit la webcam en temps réel.
+// Si le joueur adopte la même pose, la statue
+// disparaît et le passage est libéré.
+//
+// Usage :
+//   statuePosture(x, y, w, h, poseId)
+//
+// Paramètres :
+//   x, y       — coin haut-gauche de la statue
+//   w, h       — largeur / hauteur de la statue
+//   poseId     — identifiant unique (string)
+//               pour avoir plusieurs statues indépendantes
+//               dans le même niveau
+//
+// Exemple :
+//   statuePosture(500, 200, 80, 200, 'statue1');
+//
+// Dépendances :
+//   - p5.js  (variables globales : user, width, height, …)
+//   - ml5.js chargé AVANT ce script (CDN ou local)
+//     <script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>
+//
+// La webcam et PoseNet sont initialisés une seule fois,
+// la première fois qu'une statue est dessinée.
+// ==========================================
+
+// ---- Initialisation webcam + PoseNet (partagée par toutes les statues) ----
+if (!window._statuePosture_ml5) {
+  window._statuePosture_ml5 = {
+    ready: false,
+    pose: null,       // dernière pose détectée { keypoints }
+    video: null,
+    net: null,
+    erreur: false,
+    // Poses cibles disponibles (nom → contraintes angulaires)
+    // Chaque contrainte : { a, b, c, min, max }
+    //   a,b,c = indices keypoints ml5 poseNet
+    //   angle entre vecteurs BA et BC doit être dans [min,max] degrés
+    posesDisponibles: {
+      // Bras en croix : les deux bras horizontaux
+      'bras_croix': [
+        // bras gauche : épaule→coude→poignet alignés horizontalement
+        { a: 7, b: 5, c: 11, min: 80, max: 100 },   // angle coude gauche ~90°
+        { a: 6, b: 4, c: 10, min: 80, max: 100 },   // angle coude droit ~90°
+      ],
+      // Bras levés : les deux poignets au-dessus des épaules
+      'bras_leves': [
+        { a: 5, b: 7, c: 9,  min: 150, max: 180 },  // bras gauche tendu vers le haut
+        { a: 6, b: 8, c: 10, min: 150, max: 180 },  // bras droit tendu vers le haut
+      ],
+      // Un bras levé (gauche)
+      'bras_gauche_leve': [
+        { a: 5, b: 7, c: 9,  min: 150, max: 180 },
+      ],
+      // Un bras levé (droit)
+      'bras_droit_leve': [
+        { a: 6, b: 8, c: 10, min: 150, max: 180 },
+      ],
+      // Mains sur les hanches
+      'mains_hanches': [
+        { a: 7, b: 5, c: 11, min: 50, max: 80 },
+        { a: 8, b: 6, c: 12, min: 50, max: 80 },
+      ],
+      // Position T (bras parfaitement horizontaux)
+      'position_T': [
+        { a: 9, b: 7, c: 5,  min: 170, max: 180 },  // bras gauche tendu horizontalement
+        { a: 10, b: 8, c: 6, min: 170, max: 180 },  // bras droit tendu horizontalement
+      ],
+    }
+  };
+
+  // Tentative d'accès à la webcam puis chargement de PoseNet
+  navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+    .then(stream => {
+      const vid = document.createElement('video');
+      vid.width  = 320;
+      vid.height = 240;
+      vid.autoplay = true;
+      vid.style.cssText = 'position:absolute;left:-9999px;visibility:hidden';
+      document.body.appendChild(vid);
+      vid.srcObject = stream;
+      window._statuePosture_ml5.video = vid;
+
+      vid.onloadedmetadata = () => {
+        if (typeof ml5 === 'undefined') {
+          console.warn('[statuePosture] ml5.js non trouvé. Chargez-le avant ce script.');
+          window._statuePosture_ml5.erreur = true;
+          return;
+        }
+
+        // PoseNet : mode single pose, assez rapide
+        const net = ml5.poseNet(vid, { flipHorizontal: true }, () => {
+          window._statuePosture_ml5.ready = true;
+          console.log('[statuePosture] PoseNet prêt');
+        });
+
+        net.on('pose', results => {
+          if (results && results.length > 0) {
+            window._statuePosture_ml5.pose = results[0].pose;
+          } else {
+            window._statuePosture_ml5.pose = null;
+          }
+        });
+
+        window._statuePosture_ml5.net = net;
+      };
+    })
+    .catch(err => {
+      console.warn('[statuePosture] Webcam refusée :', err);
+      window._statuePosture_ml5.erreur = true;
+    });
+}
+
+// ---- Calcul d'angle entre trois keypoints (en degrés) ----
+function _statueAngle(pose, ia, ib, ic) {
+  const kp = pose.keypoints;
+  if (!kp[ia] || !kp[ib] || !kp[ic]) return null;
+  // On préfère la position normalisée si disponible
+  const get = i => ({ x: kp[i].position.x, y: kp[i].position.y });
+  const A = get(ia), B = get(ib), C = get(ic);
+  const BA = { x: A.x - B.x, y: A.y - B.y };
+  const BC = { x: C.x - B.x, y: C.y - B.y };
+  const dot  = BA.x * BC.x + BA.y * BC.y;
+  const magA = Math.hypot(BA.x, BA.y);
+  const magC = Math.hypot(BC.x, BC.y);
+  if (magA === 0 || magC === 0) return null;
+  const cos = Math.max(-1, Math.min(1, dot / (magA * magC)));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
+// ---- Vérifie si la pose actuelle correspond à la pose cible ----
+function _statueVerifiePose(poseName) {
+  const M = window._statuePosture_ml5;
+  if (!M.ready || !M.pose) return false;
+
+  const contraintes = M.posesDisponibles[poseName];
+  if (!contraintes) {
+    console.warn('[statuePosture] Pose inconnue :', poseName,
+      '— poses disponibles :', Object.keys(M.posesDisponibles).join(', '));
+    return false;
+  }
+
+  for (const c of contraintes) {
+    // Vérifier que les keypoints sont assez fiables (score > 0.3)
+    const kp = M.pose.keypoints;
+    if (!kp[c.a] || !kp[c.b] || !kp[c.c]) return false;
+    if (kp[c.a].score < 0.3 || kp[c.b].score < 0.3 || kp[c.c].score < 0.3) return false;
+
+    const angle = _statueAngle(M.pose, c.a, c.b, c.c);
+    if (angle === null) return false;
+    if (angle < c.min || angle > c.max) return false;
+  }
+
+  return true;
+}
+
+// ---- Dessin de la statue en p5.js ----
+function _dessineStatue(x, y, w, h, poseName, resolu, alpha) {
+  push();
+
+  // Transparence progressive pendant la disparition
+  const a = constrain(alpha, 0, 255);
+  const col = color(100, 80, 60, a);
+  const colLight = color(140, 120, 90, a);
+  const colDark  = color(60,  50, 40, a);
+
+  // Socle
+  fill(colDark);
+  noStroke();
+  rectMode(CORNER);
+  rect(x, y + h - h * 0.12, w, h * 0.12, 4);
+
+  // Corps principal (piédestal + silhouette)
+  fill(col);
+  rect(x + w * 0.15, y + h * 0.62, w * 0.70, h * 0.26);
+
+  // Tête
+  fill(colLight);
+  ellipse(x + w / 2, y + h * 0.14, w * 0.36, w * 0.36);
+
+  // Torse
+  fill(col);
+  rect(x + w * 0.20, y + h * 0.28, w * 0.60, h * 0.34, 4);
+
+  // --- Pose des bras selon poseId ---
+  stroke(colDark);
+  strokeWeight(max(4, w * 0.12));
+  strokeCap(ROUND);
+  noFill();
+
+  const cx = x + w / 2;
+  const torsoTop = y + h * 0.28;
+  const epauleY  = torsoTop + h * 0.05;
+  const epauleEcart = w * 0.32;
+
+  if (poseName === 'bras_croix' || poseName === 'position_T') {
+    // Bras tendus horizontalement des deux côtés
+    line(cx - epauleEcart, epauleY, cx - epauleEcart - w * 0.55, epauleY);
+    line(cx + epauleEcart, epauleY, cx + epauleEcart + w * 0.55, epauleY);
+  } else if (poseName === 'bras_leves') {
+    // Bras levés vers le haut
+    line(cx - epauleEcart, epauleY, cx - epauleEcart - w * 0.25, epauleY - h * 0.35);
+    line(cx + epauleEcart, epauleY, cx + epauleEcart + w * 0.25, epauleY - h * 0.35);
+  } else if (poseName === 'bras_gauche_leve') {
+    line(cx - epauleEcart, epauleY, cx - epauleEcart - w * 0.25, epauleY - h * 0.35);
+    line(cx + epauleEcart, epauleY, cx + epauleEcart + w * 0.35, epauleY + h * 0.10);
+  } else if (poseName === 'bras_droit_leve') {
+    line(cx - epauleEcart, epauleY, cx - epauleEcart - w * 0.35, epauleY + h * 0.10);
+    line(cx + epauleEcart, epauleY, cx + epauleEcart + w * 0.25, epauleY - h * 0.35);
+  } else if (poseName === 'mains_hanches') {
+    // Bras fléchis sur les hanches
+    line(cx - epauleEcart, epauleY, cx - epauleEcart - w * 0.20, epauleY + h * 0.18);
+    line(cx - epauleEcart - w * 0.20, epauleY + h * 0.18, cx - epauleEcart - w * 0.05, epauleY + h * 0.30);
+    line(cx + epauleEcart, epauleY, cx + epauleEcart + w * 0.20, epauleY + h * 0.18);
+    line(cx + epauleEcart + w * 0.20, epauleY + h * 0.18, cx + epauleEcart + w * 0.05, epauleY + h * 0.30);
+  } else {
+    // Pose par défaut : bras le long du corps
+    line(cx - epauleEcart, epauleY, cx - epauleEcart - w * 0.10, epauleY + h * 0.30);
+    line(cx + epauleEcart, epauleY, cx + epauleEcart + w * 0.10, epauleY + h * 0.30);
+  }
+  noStroke();
+
+  // Jambes
+  fill(col);
+  rect(x + w * 0.22, y + h * 0.60, w * 0.22, h * 0.27, 3);
+  rect(x + w * 0.56, y + h * 0.60, w * 0.22, h * 0.27, 3);
+
+  // Reflet/ombre sur la statue pour l'effet pierre
+  fill(255, 255, 255, a * 0.12);
+  rect(x + w * 0.20, y + h * 0.28, w * 0.18, h * 0.34, 2);
+
+  // Effet de particules / poussière quand la statue disparaît
+  if (resolu && alpha > 0 && alpha < 200) {
+    noStroke();
+    for (let i = 0; i < 8; i++) {
+      const px = x + random(w);
+      const py = y + random(h);
+      const pr = random(2, 6);
+      fill(180, 160, 120, alpha * random(0.3, 0.8));
+      ellipse(px, py, pr, pr);
+    }
+  }
+
+  pop();
+}
+
+// ---- Dessin de l'icône "webcam non disponible" ----
+function _statueIconeNoWebcam(x, y, w) {
+  push();
+  fill(255, 80, 80, 180);
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(min(w * 0.4, 22));
+  text('📷✕', x + w / 2, y - 30);
+  pop();
+}
+
+// ---- Dessin du retour visuel de la pose joueur (mini skeleton) ----
+function _statueAffichePose(pose, canvasX, canvasY, canvasW, canvasH) {
+  if (!pose || !pose.keypoints) return;
+
+  push();
+
+  // Connexions du squelette à afficher
+  const connexions = [
+    [5, 6],   // épaule gauche ↔ droite
+    [5, 7],   [7, 9],    // bras gauche
+    [6, 8],   [8, 10],   // bras droit
+    [5, 11],  [6, 12],   // torse
+    [11, 12],            // bassin
+    [11, 13], [13, 15],  // jambe gauche
+    [12, 14], [14, 16],  // jambe droite
+  ];
+
+  const vidW = 320, vidH = 240;
+  // Mapping : coordonnées webcam → mini-fenêtre en bas à gauche du canvas
+  const toX = nx => canvasX + (nx / vidW) * canvasW;
+  const toY = ny => canvasY + (ny / vidH) * canvasH;
+
+  // Fond semi-transparent de la fenêtre
+  fill(0, 0, 0, 100);
+  noStroke();
+  rectMode(CORNER);
+  rect(canvasX, canvasY, canvasW, canvasH, 6);
+
+  // Connexions
+  strokeWeight(2);
+  noFill();
+  for (const [ia, ib] of connexions) {
+    const kpA = pose.keypoints[ia];
+    const kpB = pose.keypoints[ib];
+    if (!kpA || !kpB) continue;
+    if (kpA.score < 0.3 || kpB.score < 0.3) continue;
+    stroke(100, 220, 100, 200);
+    line(toX(kpA.position.x), toY(kpA.position.y),
+         toX(kpB.position.x), toY(kpB.position.y));
+  }
+
+  // Points clés
+  noStroke();
+  for (const kp of pose.keypoints) {
+    if (kp.score < 0.3) continue;
+    fill(80, 255, 120, 220);
+    ellipse(toX(kp.position.x), toY(kp.position.y), 5, 5);
+  }
+
+  // Label
+  fill(200, 255, 200, 200);
+  noStroke();
+  textSize(10);
+  textAlign(LEFT, TOP);
+  text('Ta pose', canvasX + 4, canvasY + 4);
+
+  pop();
+}
+
+/**
+ * Statue qui bloque le passage et disparaît si le joueur adopte la bonne pose.
+ *
+ * @param {number}  x          — Position X coin haut-gauche de la statue
+ * @param {number}  y          — Position Y coin haut-gauche de la statue
+ * @param {number}  w          — Largeur de la statue  (≥ 40 conseillé)
+ * @param {number}  h          — Hauteur de la statue  (≥ 80 conseillé)
+ * @param {string}  poseId     — Identifiant de la pose cible parmi :
+ *                               'bras_croix', 'bras_leves', 'bras_gauche_leve',
+ *                               'bras_droit_leve', 'mains_hanches', 'position_T'
+ * @param {string}  id         — Identifiant unique du bloc (plusieurs statues possibles)
+ */
+function statuePosture(x, y, w, h, poseId = 'bras_croix', id = 'default') {
+  // ---- ÉTAT PERSISTANT ----
+  if (!window._statuePostureState) window._statuePostureState = {};
+  if (!window._statuePostureState[id]) {
+    window._statuePostureState[id] = {
+      resolu: false,
+      alpha: 255,         // opacité de la statue (255 = pleine, 0 = disparue)
+      poseOk: false,      // true quand la pose est correctement maintenue
+      poseTimer: 0,       // frames consécutives où la pose est correcte
+      poseRequise: 45,    // frames à maintenir pour valider (~1.5s à 30fps)
+      secoue: 0,          // animation de tremblement avant disparition
+    };
+  }
+
+  const S = window._statuePostureState[id];
+  const M = window._statuePosture_ml5;
+
+  // ---- DÉTECTION DE POSE ----
+  if (!S.resolu && M.ready && M.pose) {
+    const correct = _statueVerifiePose(poseId);
+    if (correct) {
+      S.poseTimer++;
+    } else {
+      S.poseTimer = max(0, S.poseTimer - 2); // décroît rapidement si on lâche la pose
+    }
+    S.poseOk = S.poseTimer >= S.poseRequise;
+
+    if (S.poseOk && !S.resolu) {
+      S.resolu = true;
+    }
+  }
+
+  // ---- ANIMATION DE DISPARITION ----
+  if (S.resolu && S.alpha > 0) {
+    S.secoue = sin(frameCount * 0.8) * 4 * (S.alpha / 255);
+    S.alpha = max(0, S.alpha - 4); // fondu en ~64 frames (~2s)
+  } else {
+    S.secoue = 0;
+  }
+
+  // ---- BARRE DE PROGRESSION DE LA POSE ----
+  if (!S.resolu && M.ready) {
+    const progression = constrain(S.poseTimer / S.poseRequise, 0, 1);
+    const barW = w;
+    const barH = 8;
+    const barX = x;
+    const barY = y - 20;
+
+    push();
+    // Fond de la barre
+    fill(50, 50, 50, 180);
+    noStroke();
+    rectMode(CORNER);
+    rect(barX, barY, barW, barH, 4);
+
+    // Remplissage
+    const couleurBarre = lerpColor(color(220, 80, 80), color(80, 200, 80), progression);
+    fill(couleurBarre);
+    rect(barX, barY, barW * progression, barH, 4);
+
+    // Texte indicatif
+    fill(255);
+    textAlign(CENTER, BOTTOM);
+    textSize(11);
+    text('Adoptez la pose !', x + w / 2, barY - 2);
+    pop();
+  }
+
+  // ---- DESSIN DE LA STATUE ----
+  if (S.alpha > 0) {
+    push();
+    translate(S.secoue, 0); // tremblement avant disparition
+    _dessineStatue(x, y, w, h, poseId, S.resolu, S.alpha);
+    pop();
+  }
+
+  // ---- INDICE VISUEL "ADOPTE CETTE POSE" (flèche + texte) ----
+  if (!S.resolu && S.alpha > 0) {
+    // Afficher uniquement si le joueur est proche
+    const distJoueur = dist(user.x, user.y, x + w / 2, y + h / 2);
+    if (distJoueur < 200) {
+      push();
+      fill(255, 240, 180, 220);
+      textAlign(CENTER, BOTTOM);
+      textSize(13);
+      noStroke();
+      text('Imitez la statue devant la caméra', x + w / 2, y - 32);
+      pop();
+    }
+  }
+
+  // ---- MINI-FENÊTRE POSE DU JOUEUR (coin bas-gauche) ----
+  // Affiche le squelette détecté pour aider le joueur à ajuster sa pose
+  if (!S.resolu && M.ready && M.pose) {
+    _statueAffichePose(M.pose, 10, height - 110, 110, 100);
+  }
+
+  // ---- AVERTISSEMENT SI WEBCAM INDISPONIBLE ----
+  if (M.erreur && !S.resolu && S.alpha > 0) {
+    _statueIconeNoWebcam(x, y, w);
+    // Mode dégradé : une touche permet de débloquer manuellement
+    push();
+    fill(255, 160, 80, 200);
+    textAlign(CENTER, BOTTOM);
+    textSize(12);
+    text('Webcam non dispo — appuyez sur E', x + w / 2, y - 34);
+    pop();
+    if (keyIsPressed && (key === 'e' || key === 'E')) {
+      S.resolu = true;
+      keyIsPressed = false;
+    }
+  }
+
+  // ---- INDICATEUR DE CHARGEMENT ----
+  if (!M.ready && !M.erreur && !S.resolu && S.alpha > 0) {
+    push();
+    fill(200, 200, 255, 180);
+    textAlign(CENTER, BOTTOM);
+    textSize(11);
+    text('Chargement caméra…', x + w / 2, y - 34);
+    pop();
+  }
+
+  // ---- COLLISION (uniquement si la statue n'est pas disparue) ----
+  if (S.alpha > 10) {
+    const playerLeft   = user.x - 45;
+    const playerRight  = user.x + 45;
+    const playerTop    = user.y - 60;
+    const playerBottom = user.y + 60;
+
+    if (
+      playerRight  > x     && playerLeft < x + w &&
+      playerBottom > y     && playerTop  < y + h
+    ) {
+      const overlapLeft   = playerRight  - x;
+      const overlapRight  = (x + w)      - playerLeft;
+      const overlapTop    = playerBottom - y;
+      const overlapBottom = (y + h)      - playerTop;
+
+      const minOverlap = min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+      if      (minOverlap === overlapLeft)   user.x = x - 45;
+      else if (minOverlap === overlapRight)  user.x = x + w + 45;
+      else if (minOverlap === overlapTop)    user.y = y - 60;
+      else                                   user.y = y + h + 60;
+    }
+  }
+}

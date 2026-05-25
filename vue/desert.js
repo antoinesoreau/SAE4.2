@@ -33,7 +33,7 @@ function setupDesertViews(views) {
     });
 
     // teleporte salle perso
-    porte(300, 660, 200, 50, "temple_3", 400, height - 300, {
+    porte(300, 660, 200, 50, "temple_5", width - 400, height - 350, {
       color: color(218, 165, 32),
       alpha: 220,
       onEnter: function(dest, x, y) {

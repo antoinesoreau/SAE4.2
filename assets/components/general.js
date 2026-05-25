@@ -64,36 +64,85 @@ function mur(x, y, w, h, createEditable = true) {
   }
 }
 
-function pique(x, y, taille, createEditable = false) {
+/**
+ * Pique mortel avec respawn personnalisable
+ * @param {number} x - Position X du pique
+ * @param {number} y - Position Y du pique (base)
+ * @param {number} taille - Taille du pique
+ * @param {number} respawnX - (Optionnel) X de respawn, défaut: 96
+ * @param {number} respawnY - (Optionnel) Y de respawn, défaut: height/2
+ * @param {string} respawnView - (Optionnel) Vue de respawn, défaut: currentView
+ * @param {boolean} createEditable - Mode éditeur
+ */
+
+function pique(x, y, taille, respawnX = 96, respawnY = height / 2, respawnView = currentView, createEditable = false) {
+  if (typeof respawnX === 'boolean') {
+    createEditable = respawnX;
+    respawnX = 96; respawnY = height / 2; respawnView = currentView;
+  } else if (typeof respawnView === 'boolean') {
+    createEditable = respawnView;
+    respawnView = currentView;
+  }
+  
   fill(200, 50, 50);
+  noStroke();
   triangle(x, y, x + taille/2, y - taille, x + taille, y);
   
-  // Créer un élément éditable si demandé
   if (createEditable && typeof createEditablePique === 'function') {
     createEditablePique(x, y - taille, taille);
   }
 
-  // Collision mortelle
   if (dist(user.x, user.y, x + taille/2, y - taille/2) < 60) {
-    // Reset de la position (mort)
-    user.x = 96;
-    user.y = height / 2;
+    if (respawnView && respawnView !== currentView) currentView = respawnView;
+    
+    user.x = respawnX;
+    user.y = respawnY;
+    user.vy = 0;
+    user.isGrounded = true;
+    
+    // 🔒 Verrouille la physique pendant 3 frames
+    user._respawnCounter = 3;
   }
 }
-function lave(x, y, w, h, createEditable = false) {
+/**
+ * Lave mortelle avec respawn personnalisable
+ */
+function lave(x, y, w, h, respawnX = 96, respawnY = height / 2, createEditable = false) {
+  // Compatibilité
+  if (typeof respawnX === 'boolean') {
+    createEditable = respawnX;
+    respawnX = 96;
+    respawnY = height / 2;
+  }
+  
+  // Dessin de la lave (rectangle)
   fill(200, 50, 50);
+  noStroke();
+  rectMode(CORNER);
   rect(x, y, w, h);
   
-  // Créer un élément éditable si demandé
   if (createEditable && typeof createEditablePique === 'function') {
     createEditablePique(x, y - h, h);
   }
 
-  // Collision mortelle
-  if (dist(user.x, user.y, x + w/2, y + h/2) < 60) {
-    // Reset de la position (mort)
-    user.x = 96;
-    user.y = height / 2;
+  // 🔹 COLLISION AABB (identique à mur())
+  let playerLeft = user.x - 45;
+  let playerRight = user.x + 45;
+  let playerTop = user.y - 60;
+  let playerBottom = user.y + 60;
+
+  // Vérifier si le joueur est à l'intérieur de la lave
+  if (playerRight > x && playerLeft < x + w && 
+      playerBottom > y && playerTop < y + h) {
+    
+    // 🔄 TÉLÉPORTATION AUX COORDONNÉES DÉFINIES
+    user.x = respawnX;
+    user.y = respawnY;
+    
+    // Reset physique pour éviter la chute immédiate
+    user.vy = 0;
+    user.isGrounded = true;
+    user._justRespawned = true; // Flag pour freeze 1 frame
   }
 }
 

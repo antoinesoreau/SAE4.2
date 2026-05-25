@@ -35,7 +35,8 @@ function setupTempleViews(views) {
     plateforme(0, height - 300, width, 300);
     // plafond
     plateforme(300, 0, width - 300, 300);
-    texte("Appuie sur MAJ pour avancer plus vite", 834, 147, 50, 0, [0, 0, 0]);  };
+    texte("Appuie sur MAJ pour avancer plus vite", 834, 147, 50, 0, [0, 0, 0]);  
+  };
 
 
   // Salle 2 du temple
@@ -72,15 +73,18 @@ function setupTempleViews(views) {
 
 
   // Salle 3 du temple
-  views["temple_3"] = new View("Sous sol du temple Salle 3", backgroundSandstoneWall, "SIDE");
+  views["temple_3"] = new View("Prison", backgroundSandstoneWall, "SIDE");
   views["temple_3"].displayContent = function() {
     // Plafond
-    plateforme(0, 0, 1950, 1200);
-    plateforme(width - 2000, 0, 2000, 300);   
+    mur(0, 0, 1950, 1200);
+    mur(width - 2000, 0, 2000, 300);   
     // sol
     plateforme(0, 900, 5000, 300);
-    lave(5000, 900, 600, 300);
-    plateforme(width - 200, 900, 200, 300);
+    mur(0, 900, 5000, 300);
+    lave(5000, height - 200, 500, 200, 2728, 5);
+
+    plateforme(width - 300, 900, 300, 300);
+    mur(width - 300, 900, 300, 300);
     // Mur
     mur(1920, 0, 80, 900);
     
@@ -94,55 +98,55 @@ function setupTempleViews(views) {
     torcheMurale(5677, 584, { scale: 3 });
     
     // Portes
-    porte(5739, 605, 100, 600, "temple_4", 400, height - 300, {
+    porte(5772, 599, 100, 600, "temple_4", 400, 900, {
       color: color(10, 10, 10),
       alpha: 0,
       onEnter: function(dest, x, y) {
         console.log("");
       }
-    }); 
+    });
 
-    // Chat avec grille de prison
-    // grilleChat(
-    //   2500, 600, 60, 300,           // Position et taille de la grille
-    //   { x: 2600, y: 600, w: 600, h: 250 },  // Zone de déplacement du chat
-    //   300,                            // Distance d'interaction
-    //   2750, 700                      // Position initiale du chat
-    // );
     grilleChat(
-  3759, 298, 60, 603,
-  { x: 3820, y: 651, w: 1156, h: 250 },
-  300,
-  2750, 700,
-  1,
-  'default'
-);
-
-
+      3759, 298, 60, 603,
+      { x: 3820, y: 651, w: 1156, h: 250 },
+      300,
+      2750, 700,
+      1,
+      'default'
+    );
   };
 
   // Salle 4 du temple
-  views["temple_4"] = new View("Sous sol du temple Salle 4", backgroundSandstoneWall, "SIDE");
+  views["temple_4"] = new View("Lave", backgroundSandstoneWall, "SIDE");
   views["temple_4"].displayContent = function() {
     // Plafond
-    plateforme(0, 0, width - 250, 300);
+    mur(0, 0, width - 250, 300);
   
     // sol
-    plateforme(0, 900, width, 300);
+    lave(0, height - 200, width, 200);
+    plateforme(0, 900, 1000, 300);
+    mur(0, 900, 1000, 300);
+    
+    plateforme(2100, 930, 300, 100);
+    mur(2100, 930, 300, 100);
+
+    plateforme(3180, 802, 300, 100);
+    mur(3180, 802, 300, 100);
+    
+    plateforme(4800, 906, width - 4800, 300);
+    mur(4800, 906, width - 4800, 300);
 
     
 
     // Torches décoratives sur les murs
-    // torcheMurale(2628, 584, { scale: 3 });
-    torcheMurale(3226, 584, { scale: 3 });
-    // torcheMurale(3853, 584, { scale: 3 });
-    torcheMurale(4438, 584, { scale: 3 });
-    // torcheMurale(5053, 584, { scale: 3 });
-    // torcheMurale(5677, 584, { scale: 3 });
-    torcheMurale(1709, 584, { scale: 3 });
+    torcheMurale(507, 695, { scale: 3 });
+    torcheMurale(2235, 740, { scale: 3 });
+    torcheMurale(3339, 629, { scale: 3 });
+    torcheMurale(5214, 680, { scale: 3 });
+    
      
     // Retours
-    porte(0, 602, 350, 600, "temple_3", 5615, height - 400, {
+    porte(-120, 596, 350, 600, "temple_3", 5501, 800, {
       color: color(10, 10, 10),
       alpha: 0,
       onEnter: function(dest, x, y) {
@@ -151,7 +155,7 @@ function setupTempleViews(views) {
     });
 
     // Echelle pour monter
-    porte(5642, 448, 250, 900, "temple_5", 300, 704, porteEchelleCorde, {});
+    porte(5642, 448, 250, 900, "temple_5", width - 400, height - 350, porteEchelleCorde, {});
 
 
   };
@@ -163,7 +167,7 @@ function setupTempleViews(views) {
     plateforme(0, 0, width, 300);
   
     // sol
-    plateforme(0, 900, width, 300);
+    plateforme(0, height - 300, width - 250, 300);
     
 
     // Torches décoratives sur les murs
@@ -176,7 +180,7 @@ function setupTempleViews(views) {
      
 
    // Echelle pour monter
-   porte(5642, 448, 250, 900, "temple_6", 300, 704, porteEchelleCorde, {});
+   porte(5639, 1351, 250, 900, "temple_4", width - 300, height - 350, porteEchelleCorde, {});
 
   };
 }

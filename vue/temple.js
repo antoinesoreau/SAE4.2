@@ -1,6 +1,23 @@
 
+  
 // Configuration des vues de face pour le temple
 function setupTempleViews(views) {
+  // Couleur : Beige/Sable ('#dfc193')
+let chercheurMecanisme = new FacePNJ(
+    width/2 - 50, // Position X (à ajuster selon ta carte)
+    850, // Position Y (à ajuster selon ta carte)
+    '#b94040', 
+    "Répare la poulie cassée avec le colis pour ouvrir la grande porte du temple."
+);
+
+// Instance 2 : Le chercheur qui donne le cristal
+// Couleur : Vert Kaki/Aventurier ('#4a5d4e')
+let chercheurCristal = new FacePNJ(
+    width/2 + 50, // Position X (à ajuster pour ne pas qu'ils soient l'un sur l'autre)
+    850, // Position Y (à ajuster selon ta carte)
+    '#4a5d4e', 
+    "Prends ce cristal, il est bien mérité"
+);
   
   // Entrée temple
   views["entree_temple"] = new View("Couloir secret", backgroundDesertTemple, "SIDE");
@@ -191,7 +208,8 @@ function setupTempleViews(views) {
   views["temple_6"] = new View("Sous sol du temple Salle 6", backgroundDesertTemple, "SIDE");
   views["temple_6"].displayContent = function() {
     // Plafond
-    plateforme(0, 0, width - 250, 300);
+    plateforme(-3598, 0, 5510, 300);
+    plateforme(2222, 0, 5510, 300);
   
     // sol
     plateforme(987, height - 300, 5760, 300);
@@ -204,9 +222,9 @@ function setupTempleViews(views) {
     torcheMurale(1438, 590, { scale: 3 });
 
     // Echelle pour monter
-    porte(5639, 450, 250, 900, "temple_7", width - 300, height - 350, porteEchelleCorde, {});
+    porte(2072, 450, 250, 900, "temple_7", 1750, 737, porteEchelleCorde, {});
     //  Echelle pour descendre
-    porte(848, 1350, 250, 900, "temple_7", 1126, 758, porteEchelleCorde, {});
+    porte(848, 1350, 250, 900, "temple_5", 1126, 758, porteEchelleCorde, {});
     // Porte vers salle bonus
     porte(125, 602, 350, 600, "temple_bonus", 5350, 713, porteTemple, {});
 
@@ -244,12 +262,9 @@ function setupTempleViews(views) {
   // Salle 7 du temple
   views["temple_7"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
   views["temple_7"].displayContent = function() {
-    // Plafond
-    plateforme(0, 0, width - 250, 300);
-  
-    // sol
-    plateforme(987, height - 300, 5760, 300);
-    plateforme(-5049, height - 300, 5760, 300);
+    
+  chercheurCristal.display();
+  chercheurMecanisme.display();
     
 
     // Torches décoratives sur les murs
@@ -257,12 +272,24 @@ function setupTempleViews(views) {
     torcheMurale(4438, 584, { scale: 3 });
     torcheMurale(1438, 590, { scale: 3 });
 
-    // Echelle pour monter
-    // porte(5639, 450, 250, 900, "temple_5", width - 300, height - 350, porteEchelleCorde, {});
-    // //  Echelle pour descendre
-    // porte(848, 1350, 250, 900, "temple_5", 1126, 758, porteEchelleCorde, {});
-    // Porte vers salle bonus
-    porte(125, 602, 350, 600, "temple_bonus", 5350, 713, porteTemple, {});
+    
 
+    // Porte pour dessendre
+    porte(2063, 1347, 250, 900, "temple_6", 1735, 710, porteEchelleCorde, {});
+    // Sortie
+    porte(5772, 599, 100, 600, "entree", 400, 900, {
+      color: color(10, 10, 10),
+      alpha: 0,
+      onEnter: function(dest, x, y) {
+        console.log("");
+      }
+    });
+    porteOr(width - 120, 0, 120, 900, 'salle1');  // grande porte
+    poulieCassee(width - 1000, 800, 80, 'salle1', 120);
+
+
+    // Sol
+    plateforme(-3598, height - 300, 5510, 300);
+    plateforme(2222, height - 300, 5510, 300);
   };
 }

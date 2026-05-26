@@ -320,7 +320,7 @@ function murPuzzle(steleX, steleY, porteX, porteY, porteW, porteH, puzzleId = 'd
     window.puzzlesResolus[puzzleId] = {
       resolu: false,
       sequence: [],
-      sequenceCorrecte: [1, 2, 3, 4], // Séquence à deviner
+      sequenceCorrecte: [2, 2, 4, 1], // Séquence à deviner
       indexActuel: 0,
       symboles: ['△', '○', '□', '◇'],
       popupActive: false,
@@ -2377,3 +2377,530 @@ function statuePosture(x, y, w, h, poseId = 'bras_croix', id = 'default') {
     }
   }
 }
+
+// ==========================================
+// BLOC : Porte en Or + Poulie cassée à réparer
+// ==========================================
+//
+// Usage :
+//   // 1. Placer la poulie cassée à un endroit (indépendamment de la porte)
+//   poulieCassee(poulieX, poulieY, 'monId');
+//
+//   // 2. Placer la porte en or qui sera contrôlée par cette poulie
+//   porteOr(porteX, porteY, porteW, porteH, 'monId');
+//
+// Exemple complet :
+//   poulieCassee(300, 350, 'salle1');
+//   porteOr(700, 100, 80, 300, 'salle1');
+//
+// Mécanique :
+//   1. Le joueur s'approche de la poulie (< interactionDist px)
+//   2. Un message "Appuyez sur E pour réparer la poulie" s'affiche
+//   3. Le joueur appuie sur E → animation de réparation (~60 frames)
+//   4. La poulie est réparée, un message "Appuyez sur E pour ouvrir" s'affiche
+//   5. Le joueur appuie à nouveau sur E → la porte en or s'ouvre (monte)
+//
+// Dépendances :
+//   - Variables globales p5.js : user, frameCount, keyIsPressed, key
+// ==========================================
+
+// ==========================================
+// BLOC : Porte en Or + Poulie cassée à réparer
+// ==========================================
+//
+// Usage :
+//   poulieCassee(poulieX, poulieY, taille, 'monId');
+//   porteOr(porteX, porteY, porteW, porteH, 'monId');
+//
+// Exemple :
+//   poulieCassee(300, 350, 60, 'salle1');   // taille = diamètre de la roue
+//   porteOr(700, 100, 80, 300, 'salle1');
+//
+// Mécanique :
+//   1. Le joueur s'approche de la poulie → "Appuyez sur E pour réparer"
+//   2. E pressé → animation de réparation (~2s)
+//   3. Poulie réparée → "Appuyez sur E pour ouvrir la porte"
+//   4. E pressé → la porte en or monte
+//
+// Paramètres poulieCassee :
+//   x, y          — Centre de la poulie
+//   taille        — Diamètre de la roue en pixels (défaut: 44)
+//   id            — Identifiant partagé avec porteOr()
+//   interactionDist — Distance d'interaction (défaut: taille * 2)
+//
+// Paramètres porteOr :
+//   x, y, w, h   — Position et dimensions de la porte
+//   id            — Identifiant partagé avec poulieCassee()
+//
+// Dépendances :
+//   - Variables globales p5.js : user, frameCount, keyIsPressed, key
+// ==========================================
+
+if (!window._porteOrState) window._porteOrState = {};
+
+/**
+ * Poulie cassée à réparer.
+ * @param {number} x              — Centre X
+ * @param {number} y              — Centre Y
+ * @param {number} taille         — Diamètre de la roue (défaut: 44)
+ * @param {string} id             — Identifiant partagé avec porteOr()
+ * @param {number} interactionDist — Distance d'interaction (défaut: taille * 2)
+ */
+function poulieCassee(x, y, taille = 44, id = 'default', interactionDist = null) {
+  // Interaction par défaut = 2× la taille
+  const dist_interaction = interactionDist !== null ? interactionDist : taille * 2;
+
+  // Dimensions dérivées de la taille
+  const r        = taille / 2;          // rayon extérieur
+  const rInner   = r * 0.68;            // rayon rainure intérieure
+  const rAxe     = r * 0.23;            // rayon de l'axe
+  const rRayons  = r * 0.34;            // rayon extrémité des rayons
+  const rRayonsI = r * 0.11;            // rayon intérieur des rayons
+  const supportW = taille * 0.41;       // largeur du support mural
+  const supportH = taille * 0.91;       // hauteur du support mural
+  const strokeW  = max(2, taille * 0.11); // épaisseur des traits
+
+  // ---- ÉTAT PERSISTANT ----
+  if (!window._porteOrState[id]) {
+    window._porteOrState[id] = {
+      poulieReparee:     false,
+      porteOuverte:      false,
+      reparationEnCours: false,
+      reparationTimer:   0,
+      reparationDuree:   60,
+      animationPorte:    0,
+      poulieX:           x,
+      poulieY:           y,
+      poulieR:           r,
+    };
+  }
+
+  const S = window._porteOrState[id];
+  S.poulieX = x;
+  S.poulieY = y;
+  S.poulieR = r;
+
+  const distJoueur = dist(user.x, user.y, x, y);
+  const proche = distJoueur < dist_interaction;
+
+  // ---- LOGIQUE ----
+  if (!S.poulieReparee) {
+    if (S.reparationEnCours) {
+      S.reparationTimer++;
+      if (S.reparationTimer >= S.reparationDuree) {
+        S.poulieReparee    = true;
+        S.reparationEnCours = false;
+        S.reparationTimer  = 0;
+      }
+    } else if (proche && keyIsPressed && (key === 'e' || key === 'E')) {
+      S.reparationEnCours = true;
+      S.reparationTimer   = 0;
+      keyIsPressed        = false;
+    }
+  } else if (!S.porteOuverte && proche && keyIsPressed && (key === 'e' || key === 'E')) {
+    S.porteOuverte = true;
+    keyIsPressed   = false;
+  }
+
+  // ---- DESSIN ----
+  push();
+
+  // Support mural
+  fill(90, 70, 50);
+  noStroke();
+  rectMode(CENTER);
+  rect(x, y - r - supportH * 0.3, supportW, supportH, 3);
+
+  if (!S.poulieReparee && !S.reparationEnCours) {
+    // === CASSÉE ===
+    push();
+    translate(x, y);
+    rotate(0.35);
+
+    stroke(120, 100, 60);
+    strokeWeight(strokeW * 1.5);
+    noFill();
+    ellipse(0, 0, taille, taille);
+
+    stroke(80, 65, 40);
+    strokeWeight(strokeW);
+    ellipse(0, 0, rInner * 2, rInner * 2);
+
+    fill(100, 80, 50);
+    noStroke();
+    ellipse(r * 0.18, r * 0.14, rAxe * 2, rAxe * 2); // axe désaxé
+
+    // Fissures (proportionnelles)
+    stroke(60, 45, 25);
+    strokeWeight(max(1, strokeW * 0.7));
+    line(-r * 0.36, -r * 0.55, -r * 0.09, 0);
+    line( r * 0.27, -r * 0.64,  r * 0.09, -r * 0.18);
+    line(-r * 0.64,  r * 0.18, -r * 0.27,  r * 0.36);
+    pop();
+
+    // Corde emmêlée
+    noFill();
+    stroke(180, 150, 100);
+    strokeWeight(max(2, strokeW));
+    strokeCap(ROUND);
+    beginShape();
+    vertex(x + r * 0.18, y + r * 0.23);
+    vertex(x + r * 0.41, y + r * 0.50);
+    vertex(x + r * 0.23, y + r * 0.82);
+    vertex(x + r * 0.55, y + taille);
+    vertex(x + r * 0.32, y + taille * 1.32);
+    endShape();
+
+    beginShape();
+    vertex(x - r * 0.18, y + r * 0.23);
+    vertex(x - r * 0.36, y + r * 0.55);
+    vertex(x - r * 0.18, y + r * 0.86);
+    endShape();
+
+    // Icône cassé
+    fill(220, 80, 60);
+    noStroke();
+    textAlign(CENTER, CENTER);
+    textSize(max(10, taille * 0.36));
+    text('⚙', x - r * 0.41, y - r * 0.32);
+
+  } else if (S.reparationEnCours) {
+    // === RÉPARATION EN COURS ===
+    const prog = S.reparationTimer / S.reparationDuree;
+
+    push();
+    translate(x, y);
+    rotate(0.35 * (1 - prog));
+
+    stroke(lerp_val(120, 210, prog), lerp_val(100, 170, prog), lerp_val(60, 50, prog));
+    strokeWeight(strokeW * 1.5);
+    noFill();
+    ellipse(0, 0, taille, taille);
+
+    stroke(lerp_val(80, 160, prog), lerp_val(65, 130, prog), 40);
+    strokeWeight(strokeW);
+    ellipse(0, 0, rInner * 2, rInner * 2);
+
+    fill(lerp_val(100, 190, prog), lerp_val(80, 150, prog), 50);
+    noStroke();
+    ellipse(lerp_val(r * 0.18, 0, prog), lerp_val(r * 0.14, 0, prog), rAxe * 2, rAxe * 2);
+
+    if (frameCount % 4 < 2) {
+      for (let i = 0; i < 4; i++) {
+        let angle = random(TWO_PI);
+        let rad   = random(r * 0.45, r * 0.64);
+        stroke(255, 220, lerp_val(80, 255, prog), 220);
+        strokeWeight(2);
+        point(cos(angle) * rad, sin(angle) * rad);
+      }
+    }
+    pop();
+
+    // Corde qui se réenroule
+    noFill();
+    stroke(180, 150, 100);
+    strokeWeight(max(2, strokeW));
+    strokeCap(ROUND);
+    let cordeLen = lerp_val(taille * 1.32, taille * 0.23, prog);
+    beginShape();
+    vertex(x + r * 0.18, y + r * 0.23);
+    curveVertex(x + r * 0.32, y + cordeLen * 0.5);
+    vertex(x + r * 0.18, y + cordeLen);
+    endShape();
+
+    // Barre de progression
+    const barW = taille * 1.4;
+    push();
+    fill(40, 40, 40, 180);
+    noStroke();
+    rectMode(CORNER);
+    rect(x - barW / 2, y - r - supportH - 10, barW, max(6, taille * 0.18), 5);
+    fill(255, 180, 50);
+    rect(x - barW / 2, y - r - supportH - 10, barW * prog, max(6, taille * 0.18), 5);
+    fill(255);
+    textAlign(CENTER, CENTER);
+    textSize(max(9, taille * 0.20));
+    text('Réparation…', x, y - r - supportH - 22);
+    pop();
+
+  } else {
+    // === RÉPARÉE ===
+    push();
+    translate(x, y);
+
+    if (S.porteOuverte) rotate(frameCount * 0.12);
+
+    stroke(210, 170, 50);
+    strokeWeight(strokeW * 1.5);
+    noFill();
+    ellipse(0, 0, taille, taille);
+
+    stroke(160, 130, 40);
+    strokeWeight(strokeW);
+    ellipse(0, 0, rInner * 2, rInner * 2);
+
+    fill(190, 150, 45);
+    noStroke();
+    ellipse(0, 0, rAxe * 2, rAxe * 2);
+
+    // Rayons
+    stroke(190, 150, 45);
+    strokeWeight(max(1, strokeW * 0.7));
+    for (let i = 0; i < 6; i++) {
+      let angle = (TWO_PI / 6) * i;
+      line(cos(angle) * rRayonsI, sin(angle) * rRayonsI, cos(angle) * rRayons, sin(angle) * rRayons);
+    }
+
+    pop();
+
+    // Cordes tendues
+    stroke(180, 150, 100);
+    strokeWeight(max(2, strokeW));
+    strokeCap(ROUND);
+    line(x - r * 0.18, y + r * 0.18, x - r * 0.18, y + r);
+    line(x + r * 0.18, y + r * 0.18, x + r * 0.18, y + r);
+
+    // Brillance
+    stroke(255, 240, 150, 120);
+    strokeWeight(max(1, strokeW * 0.5));
+    noFill();
+    arc(x, y, taille * 0.86, taille * 0.86, PI + 0.4, TWO_PI - 0.4);
+  }
+
+  // ---- MESSAGE D'INTERACTION ----
+  if (proche && !S.reparationEnCours) {
+    push();
+    fill(255, 250, 200, 230);
+    stroke(180, 150, 40);
+    strokeWeight(1);
+    rectMode(CENTER);
+    let msg = S.poulieReparee
+      ? (S.porteOuverte ? 'Porte activée !' : 'Appuyez sur E pour ouvrir la porte')
+      : 'Appuyez sur E pour réparer la poulie';
+    textSize(13);
+    let msgW = textWidth(msg) + 24;
+    rect(x, y - r - supportH - 32, msgW, 26, 6);
+    fill(60, 45, 10);
+    noStroke();
+    textAlign(CENTER, CENTER);
+    text(msg, x, y - r - supportH - 32);
+    pop();
+  }
+
+  pop();
+}
+
+
+/**
+ * Porte en or contrôlée par une poulie.
+ * @param {number} x   — Bord gauche
+ * @param {number} y   — Bord haut (position fermée)
+ * @param {number} w   — Largeur
+ * @param {number} h   — Hauteur
+ * @param {string} id  — Identifiant partagé avec poulieCassee()
+ */
+function porteOr(x, y, w, h, id = 'default') {
+  if (!window._porteOrState[id]) {
+    window._porteOrState[id] = {
+      poulieReparee:     false,
+      porteOuverte:      false,
+      reparationEnCours: false,
+      reparationTimer:   0,
+      reparationDuree:   60,
+      animationPorte:    0,
+      poulieX:           0,
+      poulieY:           0,
+      poulieR:           22,
+    };
+  }
+
+  const S = window._porteOrState[id];
+
+  // Vitesse d'ouverture proportionnelle à la hauteur
+  const vitesse = max(1.5, h * 0.008 * 30 / 60); // ~8% de h par seconde à 30fps
+
+  if (S.porteOuverte && S.animationPorte < h) {
+    S.animationPorte = min(S.animationPorte + vitesse, h);
+  }
+
+  const porteYActuelle       = y - S.animationPorte;
+  const portePleinementOuverte = S.animationPorte >= h;
+
+  // Dimensions dérivées
+  const marge     = max(3, w * 0.05);  // marge intérieure
+  const panMargeX = max(8, w * 0.125); // marge horizontale des panneaux
+  const losange   = max(10, w * 0.22); // taille du losange décoratif
+  const anneau    = max(10, w * 0.22); // diamètre de l'anneau heurtoir
+  const eclat     = max(4, w * 0.075); // taille de l'éclat de brillance
+
+  push();
+
+  if (!portePleinementOuverte) {
+    // Ombre au sol
+    fill(0, 0, 0, 25);
+    noStroke();
+    rectMode(CORNER);
+    rect(x + marge, y + h, w - marge * 2, max(5, h * 0.025), 4);
+
+    // Corde vers la poulie
+    if (S.poulieX !== 0 || S.poulieY !== 0) {
+      stroke(180, 150, 100);
+      strokeWeight(max(2, w * 0.035));
+      strokeCap(ROUND);
+      noFill();
+      let pX = S.poulieX + S.poulieR * 0.18;
+      let pY = S.poulieY + S.poulieR;
+      let dX = x + w / 2;
+      let dY = porteYActuelle;
+      beginShape();
+      curveVertex(pX, pY);
+      curveVertex(pX, pY);
+      curveVertex((pX + dX) / 2, (pY + dY) / 2 + max(15, h * 0.06));
+      curveVertex(dX, dY);
+      curveVertex(dX, dY);
+      endShape();
+    }
+
+    // Corps (or foncé)
+    rectMode(CORNER);
+    noStroke();
+    fill(180, 130, 20);
+    rect(x, porteYActuelle, w, h, max(2, w * 0.04));
+
+    // Placage or brillant
+    fill(220, 180, 40);
+    rect(x + marge, porteYActuelle + marge, w - marge * 2, h - marge * 2, max(1, w * 0.025));
+
+    // Panneaux décoratifs (nombre adapté à la hauteur)
+    const nbPanneaux = h > 200 ? 3 : 2;
+    const panH = (h - marge * 2 - 6 * (nbPanneaux - 1)) / nbPanneaux - 6;
+
+    for (let i = 0; i < nbPanneaux; i++) {
+      let panY = porteYActuelle + marge + i * (panH + 6);
+
+      fill(160, 110, 15);
+      rect(x + panMargeX, panY, w - panMargeX * 2, panH, max(2, w * 0.03));
+
+      fill(235, 195, 55);
+      rect(x + panMargeX + marge, panY + marge * 0.7, w - (panMargeX + marge) * 2, panH - marge * 1.4, max(1, w * 0.02));
+
+      // Losange central
+      let cx2 = x + w / 2;
+      let cy2 = panY + panH / 2;
+      fill(200, 155, 30);
+      noStroke();
+      push();
+      translate(cx2, cy2);
+      rotate(PI / 4);
+      rect(0, 0, losange, losange, max(1, losange * 0.1));
+      pop();
+
+      // Reflet sur le losange
+      fill(255, 240, 130, 160);
+      push();
+      translate(cx2 - losange * 0.11, cy2 - losange * 0.17);
+      rotate(PI / 4);
+      rect(0, 0, losange * 0.44, losange * 0.44, 1);
+      pop();
+    }
+
+    // Renfort horizontal central
+    fill(200, 155, 30);
+    noStroke();
+    rect(x + marge, porteYActuelle + h / 2 - max(4, h * 0.016), w - marge * 2, max(8, h * 0.033));
+
+    // Reflet diagonal
+    fill(255, 245, 160, 60);
+    noStroke();
+    beginShape();
+    vertex(x + marge, porteYActuelle + marge);
+    vertex(x + w * 0.45, porteYActuelle + marge);
+    vertex(x + w * 0.25, porteYActuelle + h * 0.4);
+    vertex(x + marge, porteYActuelle + h * 0.4);
+    endShape(CLOSE);
+
+    // Encadrement doré
+    stroke(255, 220, 80);
+    strokeWeight(max(1, w * 0.025));
+    noFill();
+    rect(x + max(1, w * 0.025), porteYActuelle + max(1, w * 0.025), w - max(2, w * 0.05), h - max(2, w * 0.05), max(2, w * 0.04));
+
+    // Heurtoir
+    let heurX = x + w / 2;
+    let heurY = porteYActuelle + h * 0.55;
+    noFill();
+    stroke(255, 220, 60);
+    strokeWeight(max(2, w * 0.035));
+    ellipse(heurX, heurY, anneau, anneau);
+    fill(220, 180, 40);
+    noStroke();
+    ellipse(heurX, heurY + anneau / 2, anneau * 0.39, anneau * 0.39);
+
+    // Éclat
+    fill(255, 255, 200, 220);
+    noStroke();
+    ellipse(x + panMargeX, porteYActuelle + panMargeX, eclat, eclat);
+    fill(255, 255, 200, 80);
+    ellipse(x + panMargeX + eclat * 0.7, porteYActuelle + panMargeX + eclat, eclat * 1.7, eclat * 0.8);
+
+    // Cadenas si non réparée
+    if (!S.poulieReparee) {
+      const cadW = max(14, w * 0.25);
+      const cadH = max(10, h * 0.05);
+      push();
+      translate(x + w / 2, porteYActuelle - cadH - cadW * 0.3);
+      fill(90, 70, 30);
+      noStroke();
+      rectMode(CENTER);
+      rect(0, cadH * 0.5, cadW, cadH, max(2, cadW * 0.12));
+      noFill();
+      stroke(90, 70, 30);
+      strokeWeight(max(2, cadW * 0.12));
+      arc(0, 0, cadW * 0.9, cadW * 0.9, PI, TWO_PI);
+      fill(50, 40, 15);
+      noStroke();
+      ellipse(0, cadH * 0.7, cadW * 0.18, cadW * 0.18);
+      rect(0, cadH * 0.85, cadW * 0.14, cadH * 0.3);
+      pop();
+    }
+  }
+
+  // Ombre au sol si ouverte
+  if (portePleinementOuverte) {
+    fill(0, 0, 0, 30);
+    noStroke();
+    ellipse(x + w / 2, y + h + max(4, h * 0.02), w * 0.7, max(6, h * 0.03));
+  }
+
+  pop();
+
+  // ---- COLLISION ----
+  if (!portePleinementOuverte) {
+    const playerLeft   = user.x - 45;
+    const playerRight  = user.x + 45;
+    const playerTop    = user.y - 60;
+    const playerBottom = user.y + 60;
+
+    const porteYCol = porteYActuelle;
+    const porteHCol = h - S.animationPorte;
+
+    if (
+      playerRight  > x && playerLeft < x + w &&
+      playerBottom > porteYCol && playerTop < porteYCol + porteHCol
+    ) {
+      const oL = playerRight  - x;
+      const oR = (x + w)      - playerLeft;
+      const oT = playerBottom - porteYCol;
+      const oB = (porteYCol + porteHCol) - playerTop;
+      const m  = min(oL, oR, oT, oB);
+
+      if      (m === oL) user.x = x - 45;
+      else if (m === oR) user.x = x + w + 45;
+      else if (m === oT) user.y = porteYCol - 60;
+      else               user.y = porteYCol + porteHCol + 60;
+    }
+  }
+}
+
+// ---- Utilitaire ----
+function lerp_val(a, b, t) { return a + (b - a) * constrain(t, 0, 1); }

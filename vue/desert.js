@@ -32,14 +32,6 @@ function setupDesertViews(views) {
       }
     });
 
-    // teleporte salle perso
-    porte(300, 660, 200, 50, "temple_6", width - 400, height - 350, {
-      color: color(218, 165, 32),
-      alpha: 220,
-      onEnter: function(dest, x, y) {
-        console.log("Message personnalisé");
-      }
-    });
     
 
     //Porte entrée ville

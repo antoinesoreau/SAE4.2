@@ -156,7 +156,7 @@ function setupVilleViews(views) {
         drawRocherTop(950, 850, 1.4);
         drawRocherTop(3400, 300, 1.1);
 
-        porte(40, 625, 150, 230, "entree", 900, 740, { color: color(218, 165, 32), alpha: 220 });
+        porte(40, 625, 150, 230, "entree", 500, 740, { color: color(218, 165, 32), alpha: 220 });
 
         // Grand Panneau Indicateur
         drawGrandPanneau(VILLE_WIDTH - 320, 450, "BIBLIOTHEQUE ->");

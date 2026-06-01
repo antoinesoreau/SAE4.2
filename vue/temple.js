@@ -41,7 +41,7 @@ let chercheurCristal = new FacePNJ(
 
     
     // Porte échelle en corde vers l'entrée
-    porte(158, 448, 250, 900, "entree", 300, 704, porteEchelleCorde, {});
+    porte(158, 448, 250, 900, "entree", 5200, 736, porteEchelleCorde, {});
     // Porte vers temple_2
     porte(5615, 602, 350, 600, "temple_2", 400, height - 300, porteTemple, {});
     
@@ -277,7 +277,7 @@ let chercheurCristal = new FacePNJ(
     // Porte pour dessendre
     porte(2063, 1347, 250, 900, "temple_6", 1735, 710, porteEchelleCorde, {});
     // Sortie
-    porte(5772, 599, 100, 600, "entree", 400, 900, {
+    porte(5772, 599, 100, 600, "entree", 5299, 488, {
       color: color(10, 10, 10),
       alpha: 0,
       onEnter: function(dest, x, y) {

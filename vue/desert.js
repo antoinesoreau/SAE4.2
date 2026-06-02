@@ -58,6 +58,43 @@ let desertSolFgY   = 0;
 
 let desertInitDone = false;
 
+// ==========================================
+// VOIX D'ACCUEIL DÉSERT
+// ==========================================
+let desertVoixAccueilJouee = false;
+
+const VOIX_ACCUEIL_DESERT =
+    "Bienvenue dans le Grand Désert ! " +
+    "Déplacez-vous avec Z Q S D. " +
+    "Approchez les habitants et appuyez sur E pour leur parler ou faire du commerce. " +
+    "Appuyez sur F pour boire à une oasis et récupérer de l'énergie. " +
+    "Appuyez sur T pour apprivoiser un dromadaire si vous avez des dattes. " +
+    "Ouvrez les coffres avec E pour trouver de l'or et des objets. " +
+    "Attention à votre hydratation ! Elle baisse en dehors des oasis. ";
+
+// Fonction qui joue la voix d'accueil du désert (réutilise parlerVoix si elle existe,
+// sinon utilise directement speechSynthesis)
+function _jouerVoixAccueilDesert() {
+    if (desertVoixAccueilJouee) return;
+    desertVoixAccueilJouee = true;
+
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+
+    let u = new SpeechSynthesisUtterance(VOIX_ACCUEIL_DESERT);
+    u.lang   = 'fr-FR';
+    u.rate   = 0.86;
+    u.pitch  = 1.05;
+    u.volume = 1.0;
+
+    // Utiliser une voix française si disponible
+    let voixDispo = speechSynthesis.getVoices();
+    let voixFR = voixDispo.find(v => v.lang.startsWith('fr'));
+    if (voixFR) u.voice = voixFR;
+
+    speechSynthesis.speak(u);
+}
+
 const D_HORIZON = 0.42;
 const D_SOL     = 0.78;
 const D_SOL_MID = 0.72;
@@ -121,7 +158,7 @@ const DESERT_CATALOGUE = [
   { nom: "Eau fraîche",     prix: 8,  effet: "stamina+40", icone: "💧", desc: "Restaure 40 pts d'hydratation" },
   { nom: "Dattes",          prix: 5,  effet: "stamina+15", icone: "🌴", desc: "Léger regain d'énergie" },
   { nom: "Antidote",        prix: 20, effet: "soin",       icone: "🧪", desc: "Guérit les morsures de scorpion" },
-  { nom: "Torche",          prix: 12, effet: "lumiere",    icone: "🔦", desc: "Éclaire les zones sombres" },
+  { nom: "Lampe à huile",   prix: 25, effet: "lampe",      icone: "🪔", desc: "Éclaire dans les ténèbres — indispensable pour la bibliothèque" },
   { nom: "Carte du désert", prix: 35, effet: "carte",      icone: "🗺️", desc: "Révèle les coffres cachés" },
 ];
 
@@ -138,6 +175,14 @@ function setupDesertViews(views) {
   views["entree"].displayContent = function () {
 
     if (!desertInitDone) _initDesertElements();
+
+    // ---- VOIX D'ACCUEIL DÉSERT (une seule fois au premier geste) ----
+    if (!desertVoixAccueilJouee) {
+      // voixAutorisee est définie dans ville_finale.js — si elle est true, on joue
+      if (typeof voixAutorisee !== 'undefined' && voixAutorisee) {
+        _jouerVoixAccueilDesert();
+      }
+    }
 
     if (typeof user !== 'undefined') {
       desertCamX = lerp(desertCamX, user.x - width * 0.5, 0.10);
@@ -186,6 +231,7 @@ function setupDesertViews(views) {
           currentView = "entree_ville";
           user.x = 500;
           desertCamX = 0;
+          if ('speechSynthesis' in window) speechSynthesis.cancel();
         }
       }
       if (user.x > DESERT_WIDTH - 200) {
@@ -193,6 +239,7 @@ function setupDesertViews(views) {
           currentView = "entree_temple";
           user.x = 350;
           desertCamX = max(0, DESERT_WIDTH - width);
+          if ('speechSynthesis' in window) speechSynthesis.cancel();
         }
       }
     }
@@ -594,7 +641,7 @@ function _palmier(x, y, h) {
 }
 
 // ==========================================
-// COFFRE — FIX : détection interaction retirée de update()
+// COFFRE
 // ==========================================
 class DesertCoffre {
   constructor(x, y, rarete, contenu) {
@@ -612,7 +659,6 @@ class DesertCoffre {
     this.taille = height * 0.055;
     if (this.ouvert && this.anim < 1) this.anim = min(1, this.anim + 0.06);
     this.brille = (sin(frameCount * 0.08) + 1) * 0.5;
-    // L'interaction est gérée centralement dans _gererClavier()
   }
 
   _ouvrir() {
@@ -676,7 +722,7 @@ class DesertCoffre {
 }
 
 // ==========================================
-// SCORPION — FIX : rebond aux bords
+// SCORPION
 // ==========================================
 class Scorpion {
   constructor(x, y) {
@@ -712,7 +758,6 @@ class Scorpion {
     this.x += this.vx;
     this.y += this.vy;
 
-    // Rebond aux bords X au lieu de constrain
     if (this.x < 100) {
       this.x = 100;
       this.vx = abs(this.vx) + 0.2;
@@ -865,7 +910,7 @@ class Dromadaire {
 }
 
 // ==========================================
-// SERPENT — FIX : rebond aux bords
+// SERPENT
 // ==========================================
 class Serpent {
   constructor(x, y) {
@@ -890,7 +935,6 @@ class Serpent {
     this.y += this.vy;
     this.y = constrain(this.y, height*0.68, height*0.92);
 
-    // Rebond aux bords X
     if (this.x < 100) {
       this.x = 100;
       this.vx = abs(this.vx) + 0.1;
@@ -930,7 +974,7 @@ class Serpent {
 }
 
 // ==========================================
-// LÉZARD — FIX : rebond aux bords
+// LÉZARD
 // ==========================================
 class Lezard {
   constructor(x, y) {
@@ -957,7 +1001,6 @@ class Lezard {
     this.y += this.vy;
     this.y=constrain(this.y,height*0.70,height*0.92);
 
-    // Rebond aux bords X
     if (this.x < 100) {
       this.x = 100;
       this.vx = abs(this.vx) + 0.3;
@@ -994,7 +1037,7 @@ class Lezard {
 }
 
 // ==========================================
-// FENNEC — FIX : rebond aux bords
+// FENNEC
 // ==========================================
 class Fennec {
   constructor(x, y) {
@@ -1021,7 +1064,6 @@ class Fennec {
     this.y += this.vy;
     this.y=constrain(this.y,height*0.66,height*0.92);
 
-    // Rebond aux bords X
     if (this.x < 100) {
       this.x = 100;
       this.vx = abs(this.vx) + 0.4;
@@ -1155,7 +1197,7 @@ function _dessinerBordTransition() {
 }
 
 // ==========================================
-// PNJ — FIX : taille 0.11 au lieu de 0.07
+// PNJ
 // ==========================================
 class DesertPNJ {
   constructor(x, y, col, nom, dialogues, estMarchand) {
@@ -1172,7 +1214,6 @@ class DesertPNJ {
 
   display() {
     let ds = _depthScale(this.y);
-    // FIX : facteur 0.11 pour des PNJ plus grands et mieux proportionnés
     let s  = height * 0.11 * ds;
     push(); noStroke();
 
@@ -1321,6 +1362,9 @@ function _dessinerTrade() {
         desertInventaire[item.nom]=(desertInventaire[item.nom]||0)+1;
         if(item.effet==="stamina+40") desertStamina=min(100,desertStamina+40);
         if(item.effet==="stamina+15") desertStamina=min(100,desertStamina+15);
+        if(item.effet==="lampe") {
+          if(typeof joueurPossedeLampe !== 'undefined') joueurPossedeLampe = true;
+        }
         _notif("Acheté : "+item.icone+" "+item.nom);
       }
     }
@@ -1430,7 +1474,7 @@ function _majParticules() {
 }
 
 // ==========================================
-// CLAVIER — FIX : interaction centralisée ici
+// CLAVIER
 // ==========================================
 function _gererClavier() {
   if(typeof user==='undefined') return;
@@ -1443,18 +1487,15 @@ function _gererClavier() {
   user.x = constrain(user.x, 0, DESERT_WIDTH);
   user.y = constrain(user.y, height * 0.44, height * 0.95);
 
-  // Touche E — interaction PNJs + coffres centralisée ici
   let pressedE = keyIsPressed && (key === 'e' || key === 'E');
   if (pressedE && !desertInteractKey) {
     desertInteractKey = true;
-    // PNJs
     for (let p of desertPNJs) {
       if (abs(user.x - p.x) < 150) {
         p.parlerAvec();
         break;
       }
     }
-    // Coffres
     for (let c of desertCoffres) {
       if (!c.ouvert && abs(user.x - c.x) < 120) {
         c._ouvrir();
@@ -1464,7 +1505,6 @@ function _gererClavier() {
   }
   if (!keyIsPressed) desertInteractKey = false;
 
-  // Touche T — apprivoiser dromadaire
   let pressedT = keyIsPressed && (key === 't' || key === 'T');
   if (pressedT && !desertTameKey) {
     desertTameKey = true;

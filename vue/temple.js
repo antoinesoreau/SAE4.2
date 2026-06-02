@@ -18,12 +18,25 @@ let chercheurCristal = new FacePNJ(
     '#4a5d4e', 
     "Prends ce cristal, il est bien mérité"
 );
-  
+
+let voixTempleJouee = false;
+let voixPrisonJouee = false;
+let voixSautJouee = false;
+let voixStatusJouee = false;
+let voixSalleFinalJouee = false;
+
   // Entrée temple
   views["entree_temple"] = new View("Couloir secret", backgroundDesertTemple, "SIDE");
   views["entree_temple"].displayContent = function() {
     
-    
+    if (!voixTempleJouee && voixAutorisee) {
+        voixTempleJouee = true;
+        parlerVoix("Il semble qu'il y ai une stèle, cherche le code pour passer", { 
+            rate: 0.9, 
+            pitch: 1.0 
+        });
+    }
+
 
     // Torches décoratives sur les murs
     torcheMurale(3226, 584, { scale: 3 });
@@ -59,6 +72,7 @@ let chercheurCristal = new FacePNJ(
   // Salle 2 du temple
   views["temple_2"] = new View("Sous sol du temple Salle 2", backgroundDesertTemple, "SIDE");
   views["temple_2"].displayContent = function() {
+    
     // Sol
     plateforme(0, height - 300, 2000, 300);
     plateforme(width - 2000, height - 300, 2000, 300);
@@ -93,6 +107,15 @@ let chercheurCristal = new FacePNJ(
   // Salle 3 du temple
   views["temple_3"] = new View("Prison", backgroundSandstoneWall, "SIDE");
   views["temple_3"].displayContent = function() {
+    
+    if (!voixPrisonJouee && voixAutorisee) {
+        voixPrisonJouee = true;
+        parlerVoix("Regarde un chat trouve un moyen de lui prendre sa clé", { 
+            rate: 0.9, 
+            pitch: 1.0 
+        });
+    }
+    
     // Plafond
     mur(0, 0, 1950, 1200);
     mur(width - 2000, 0, 2000, 300);   
@@ -137,6 +160,15 @@ let chercheurCristal = new FacePNJ(
   // Salle 4 du temple
   views["temple_4"] = new View("Lave", backgroundSandstoneWall, "SIDE");
   views["temple_4"].displayContent = function() {
+    
+    if (!voixSautJouee && voixAutorisee) {
+        voixSautJouee = true;
+        parlerVoix("appuie sur chifte pour accélérer", { 
+            rate: 0.9, 
+            pitch: 1.0 
+        });
+    }
+    
     // Plafond
     mur(0, 0, width - 250, 300);
   
@@ -181,6 +213,15 @@ let chercheurCristal = new FacePNJ(
   // Salle 5 du temple
   views["temple_5"] = new View("Sous sol du temple Salle 5", backgroundDesertTemple, "SIDE");
   views["temple_5"].displayContent = function() {
+    
+    if (!voixStatusJouee && voixAutorisee) {
+        voixStatusJouee = true;
+        parlerVoix("Imite la status pour qu'elle te laisse passer", { 
+            rate: 0.9, 
+            pitch: 1.0 
+        });
+    }
+    
     // Plafond
     plateforme(987, 0, 5760, 300);
     plateforme(-5049, 0, 5760, 300);
@@ -266,6 +307,14 @@ let chercheurCristal = new FacePNJ(
   chercheurCristal.display();
   chercheurMecanisme.display();
     
+
+    if (!voixSalleFinalJouee && voixAutorisee) {
+        voixSalleFinalJouee = true;
+        parlerVoix("Utilise le colis pour réparer la porte et l'ouvrir et récupère ton cristal", { 
+            rate: 0.9, 
+            pitch: 1.0 
+        });
+    }
 
     // Torches décoratives sur les murs
     torcheMurale(3226, 584, { scale: 3 });

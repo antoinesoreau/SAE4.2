@@ -2,6 +2,25 @@
 // BIBLIOTHÈQUE DE BLOCS (Murs, Piques, Portes)
 // ==========================================
 
+function parlerVoix(texte, options = {}) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(texte);
+    utterance.lang = options.lang || 'fr-FR';
+    utterance.rate = options.rate || 0.9;      // Vitesse de parole
+    utterance.pitch = options.pitch || 1.0;    // Hauteur de voix
+    utterance.volume = options.volume || 1.0;
+
+    // Sélection d'une voix française si disponible
+    const voixDispo = window.speechSynthesis.getVoices();
+    const voixFR = voixDispo.find(v => v.lang.startsWith('fr'));
+    if (voixFR) utterance.voice = voixFR;
+
+    if (options.onEnd) utterance.onend = options.onEnd;
+    window.speechSynthesis.speak(utterance);
+}
+
 // Fonction pour parser les options simplifiées (hexa ou fonction)
 function parsePorteOptions(options) {
   // Si c'est une chaîne hexa, créer une couleur
